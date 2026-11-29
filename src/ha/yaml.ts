@@ -112,10 +112,10 @@ ${r.length ? r.join('\n') : '      []'}
 }
 
 /** card singola, da incollare in una card Manuale */
-export function buildYaml(L: Layout, o: { slug: string; base: string; withDay: boolean; title: string }) {
+export function buildYaml(L: Layout, o: { slug: string; base: string; withDay: boolean; title: string; q?: string }) {
   return `# Card ha-floorplan generata da SP 3D Planner — «${o.title}»
 # Dashboard → Modifica → Aggiungi card → Manuale, e incolla tutto questo testo.
-${buildCard(L, { image: `${o.base}${o.slug}.svg`, stylesheet: `${o.base}${o.slug}.css`, withDay: o.withDay })}`;
+${buildCard(L, { image: `${o.base}${o.slug}.svg${o.q ?? ''}`, stylesheet: `${o.base}${o.slug}.css${o.q ?? ''}`, withDay: o.withDay })}`;
 }
 
 const indent = (text: string, n: number) =>

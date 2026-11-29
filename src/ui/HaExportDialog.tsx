@@ -162,7 +162,8 @@ export function HaExportDialog({ onClose }: { onClose: () => void }) {
     setResult(null);
     try {
       let bundle: BundleFiles;
-      const opts = rooms ? { perRoom: true, rooms: new Map<string, Rendered>() } : {};
+      const version = Date.now().toString(36);
+      const opts = rooms ? { perRoom: true, rooms: new Map<string, Rendered>(), version } : { version };
       if (view === '2d') bundle = buildBundle(project, view, s, undefined, opts);
       else {
         if (!api.current) throw new Error('la scena 3D non è ancora pronta, riprova tra un attimo');
@@ -181,7 +182,7 @@ export function HaExportDialog({ onClose }: { onClose: () => void }) {
       // anteprima: le immagini puntano a /local/… di Home Assistant, qui le sostituisco con copie locali
       const local = (svg: string) => {
         for (const [path, data] of Object.entries(bundle.files)) {
-          if (path.endsWith('.png')) svg = svg.split(`"${haBase(s)}${path}"`).join(`"${pngDataUrl(data as Uint8Array)}"`);
+          if (path.endsWith('.png')) svg = svg.split(`"${haBase(s)}${path}?v=${version}"`).join(`"${pngDataUrl(data as Uint8Array)}"`);
         }
         return svg;
       };

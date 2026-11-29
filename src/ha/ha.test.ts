@@ -226,6 +226,19 @@ describe('una pagina per ogni stanza', () => {
     expect(cam.toPixel(800, 200).x).toBeGreaterThan(cam.width);
   });
 
+  it('versione dell\'export negli indirizzi: Home Assistant non usa immagini vecchie dalla cache', () => {
+    const p = house();
+    const b = buildBundle(p, 'iso', 'casa', fakeRender(p, 'iso'), { perRoom: true, rooms: roomRenders(p, 'iso'), version: 'abc' });
+    expect(b.files['casa.svg'] as string).toContain('href="/local/floorplan/casa/base.png?v=abc"');
+    expect(b.files['casa.svg'] as string).toContain('lights/light_cucina.png?v=abc"');
+    expect(b.files['rooms/cucina/cucina.svg'] as string).toContain('href="/local/floorplan/casa/rooms/cucina/base.png?v=abc"');
+    expect(b.yaml).toContain('image: /local/floorplan/casa/casa.svg?v=abc');
+    expect(b.yaml).toContain('image: /local/floorplan/casa/rooms/cucina/cucina.svg?v=abc');
+    expect(b.yaml).toContain('stylesheet: /local/floorplan/casa/casa.css?v=abc');
+    // i nomi dei file nello ZIP restano gli stessi
+    expect(b.files['base.png']).toBeInstanceOf(Uint8Array);
+  });
+
   it('3D: file per stanza, solo le sue entità, dashboard con le sottopagine', () => {
     const p = house();
     const b = buildBundle(p, 'iso', 'casa', fakeRender(p, 'iso'), { perRoom: true, rooms: roomRenders(p, 'iso') });

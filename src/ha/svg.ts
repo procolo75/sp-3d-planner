@@ -54,12 +54,13 @@ function overlays(L: Layout) {
 }
 
 /** viste 3D: render di base (+ giorno) + un render per luce, sovrapposti */
-export function buildSvg3D(L: Layout, o: { href: string; withDay: boolean }) {
+export function buildSvg3D(L: Layout, o: { href: string; withDay: boolean; q?: string }) {
+  const q = o.q ?? '';
   const out = [open(L)];
-  out.push(img('floorplan-base', 'base-image', o.href + 'base.png', L));
-  if (o.withDay) out.push(img('sun.sun', 'day-image', o.href + 'day.png', L));
+  out.push(img('floorplan-base', 'base-image', o.href + 'base.png' + q, L));
+  if (o.withDay) out.push(img('sun.sun', 'day-image', o.href + 'day.png' + q, L));
   out.push('<g id="lights">');
-  for (const l of L.lights) out.push('  ' + img(l.entityId, 'light-overlay', o.href + l.file, L));
+  for (const l of L.lights) out.push('  ' + img(l.entityId, 'light-overlay', o.href + l.file + q, L));
   out.push('</g>');
   out.push(overlays(L));
   out.push('</svg>\n');

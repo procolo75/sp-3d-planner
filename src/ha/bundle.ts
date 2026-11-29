@@ -44,6 +44,8 @@ export interface BundleOpts {
   perRoom?: boolean;
   /** viste 3D: render di ogni stanza, per slug della stanza */
   rooms?: Map<string, Rendered>;
+  /** versione dell'export: finisce come ?v=… negli indirizzi, così Home Assistant non mostra immagini vecchie dalla cache */
+  version?: string;
 }
 
 /** cartella in Home Assistant: /config/www/floorplan/<slug>/ = /local/floorplan/<slug>/ */
@@ -53,7 +55,7 @@ export const haBase = (slug: string) => `/local/floorplan/${slug}/`;
 const PAD_2D = 60;
 
 /** una mappa (casa intera o stanza): layout, SVG e immagini, con i percorsi relativi alla sua cartella */
-function buildMap(p: Project, der: Derived, ents: HaEntities, view: HaView, href: string, r: Rendered | undefined, room?: Room) {
+function buildMap(p: Project, der: Derived, ents: HaEntities, view: HaView, href: string, r: Rendered | undefined, room?: Room, q = '') {
   const files: Record<string, string | Uint8Array> = {};
   let layout: Layout;
   let svg: string;
@@ -70,7 +72,7 @@ function buildMap(p: Project, der: Derived, ents: HaEntities, view: HaView, href
   } else {
     if (!r) throw new Error('Mancano i render 3D');
     layout = buildLayout(p, der, ents, { width: r.width, height: r.height, toPixel: r.toPixel, vertical: view !== 'top' }, room);
-    svg = buildSvg3D(layout, { href, withDay: !!r.day });
+    svg = buildSvg3D(layout, { href, withDay: !!r.day, q });
     files['base.png'] = r.base;
     if (r.day) files['day.png'] = r.day;
     for (const l of layout.lights) {
@@ -85,17 +87,18 @@ export function buildBundle(p: Project, view: HaView, slug: string, r?: Rendered
   const der = derive(p);
   const ents = collectEntities(p, der);
   const base = haBase(slug);
+  const q = o.version ? `?v=${o.version}` : '';
   const withDay = view !== '2d' && !!r?.day;
-  const house = buildMap(p, der, ents, view, base, r);
+  const house = buildMap(p, der, ents, view, base, r, undefined, q);
   const files = house.files;
-  const css = `${base}${slug}.css`;
+  const css = `${base}${slug}.css${q}`;
   const rooms: RoomMap[] = [];
   if (o.perRoom) {
     for (const a of mapRooms(der, ents)) {
       const rr = view === '2d' ? undefined : o.rooms?.get(a.slug);
       if (view !== '2d' && !rr) continue;
       const dir = `rooms/${a.slug}/`;
-      const m = buildMap(p, der, ents, view, base + dir, rr, a.room);
+      const m = buildMap(p, der, ents, view, base + dir, rr, a.room, q);
       for (const [path, data] of Object.entries(m.files)) files[dir + path] = data;
       files[`${dir}${a.slug}.svg`] = m.svg;
       rooms.push({ areaId: a.id, slug: a.slug, name: a.name, dir, svg: m.svg, layout: m.layout });
@@ -108,10 +111,10 @@ export function buildBundle(p: Project, view: HaView, slug: string, r?: Rendered
     const roomPaths = new Map(rooms.map((x) => [x.areaId, x.slug]));
     yaml = buildDashboard({
       title: p.name || slug,
-      house: buildCard(house.layout, { image: `${base}${slug}.svg`, stylesheet: css, withDay, roomPaths }),
-      rooms: rooms.map((x) => ({ name: x.name, slug: x.slug, card: buildCard(x.layout, { image: `${base}${x.dir}${x.slug}.svg`, stylesheet: css, withDay: view !== '2d' && !!o.rooms?.get(x.slug)?.day }) })),
+      house: buildCard(house.layout, { image: `${base}${slug}.svg${q}`, stylesheet: css, withDay, roomPaths }),
+      rooms: rooms.map((x) => ({ name: x.name, slug: x.slug, card: buildCard(x.layout, { image: `${base}${x.dir}${x.slug}.svg${q}`, stylesheet: css, withDay: view !== '2d' && !!o.rooms?.get(x.slug)?.day }) })),
     });
-  } else yaml = buildYaml(house.layout, { slug, base, withDay, title: p.name || slug });
+  } else yaml = buildYaml(house.layout, { slug, base, withDay, title: p.name || slug, q });
   files[`${slug}.svg`] = house.svg;
   files[`${slug}.css`] = buildCss(view);
   files[`${slug}.yaml`] = yaml;
