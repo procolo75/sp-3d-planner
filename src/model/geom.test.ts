@@ -97,10 +97,10 @@ describe('mobili contro il muro', () => {
     const it: Item = { id: 'x', catalogId: 'ikea-pax150', x: 70, y: 40, z: 0, rotation: 0, w: 150, d: 58, h: 236 };
     const m = magnetToWall(p, it)!;
     expect(m).not.toBeNull();
-    // contro la linea del muro sinistro (x=0): centro a 58/2
-    expect(m.x).toBeCloseTo(29, 0);
-    // non attraversa la linea del muro in alto (y=0): centro almeno a 75
-    expect(m.y).toBeGreaterThanOrEqual(74.9);
+    // si appoggia al muro più vicino al retro (in alto, a 11 cm): centro a 58/2 dalla linea y=0
+    expect(m.y).toBeCloseTo(29, 0);
+    // e scorre fuori dall'angolo: non attraversa la linea del muro sinistro (x=0)
+    expect(m.x).toBeGreaterThanOrEqual(74.9);
   });
 });
 

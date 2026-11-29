@@ -684,6 +684,17 @@ export function Editor2D() {
         if (c) st.updateCamera(c.id, { rotation: c.rotation + (e.shiftKey ? -1 : 1) * (Math.PI / 12) });
         return;
       }
+      // frecce: sposta il mobile selezionato di 1 cm (Shift: 10 cm), senza calamita dei muri
+      if (e.key.startsWith('Arrow') && st.selection?.kind === 'item' && !document.pointerLockElement) {
+        const it = st.project.items[st.selection.id];
+        if (!it) return;
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        st.updateItem(it.id, { x: Math.round((it.x + dx) * 10) / 10, y: Math.round((it.y + dy) * 10) / 10 });
+        return;
+      }
       if (e.key.toLowerCase() === 'r' && st.selection?.kind === 'item') {
         const it = st.project.items[st.selection.id];
         st.updateItem(it.id, { rotation: it.rotation + (e.shiftKey ? Math.PI / 12 : Math.PI / 2) });
@@ -952,7 +963,7 @@ export function Editor2D() {
         {tool === 'camera' && 'Clicca dove montare la telecamera: si aggancia a pareti e angoli e guarda verso la stanza (Shift = libera). Poi trascina il pallino per cambiare direzione'}
         {tool === 'light' && 'Clicca dove si trova la luce (di solito al centro della stanza). Poi a destra scrivi la sua entità di Home Assistant (es. light.cucina)'}
         {tool === 'sensor' && 'Clicca dove vuoi vedere il valore del sensore. Poi a destra scrivi la sua entità di Home Assistant (es. sensor.temperatura_salotto)'}
-        {tool === 'select' && 'Clic per selezionare · trascina muri, nodi, mobili · Canc per eliminare/abbattere · R ruota · ⌘D duplica · spazio+trascina per spostare la vista'}
+        {tool === 'select' && 'Clic per selezionare · trascina muri, nodi, mobili · Canc per eliminare/abbattere · R ruota · frecce spostano il mobile (Shift: 10 cm) · ⌘D duplica · spazio+trascina per spostare la vista'}
         {tool === 'calibrate' && calib.length < 2 && 'Correggi scala: clicca i due estremi di una misura che conosci (es. un muro o una quota): tutta la pianta verrà riscalata'}
         {tool === 'detect' && 'Trascina un rettangolo attorno all\'appartamento (escludi scale e parti comuni): i muri verranno ricostruiti'}
       </div>

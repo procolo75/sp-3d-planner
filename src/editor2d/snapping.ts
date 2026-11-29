@@ -30,7 +30,6 @@ export function magnetToWall(p: Project, it: Item, _der?: Derived): { x: number;
   if (CATALOG_BY_ID[it.catalogId]?.pocket) return magnetIntoWall(p, it);
   if (CATALOG_BY_ID[it.catalogId]?.structure) return magnetPillar(p, it);
   const c = { x: it.x, y: it.y };
-  const uw = { x: Math.cos(it.rotation), y: Math.sin(it.rotation) };
   const ud = { x: -Math.sin(it.rotation), y: Math.cos(it.rotation) };
   let best: { x: number; y: number; rotation: number; d: number; wall: string; dir: V; nn: V } | null = null;
   for (const w of Object.values(p.walls)) {
@@ -38,22 +37,23 @@ export function magnetToWall(p: Project, it: Item, _der?: Derived): { x: number;
     const B = p.nodes[w.b];
     const pj = projectOnSegment(c, A, B);
     if (pj.t <= 0 || pj.t >= 1) continue;
+    if (pj.dist < 1) continue; // centro sull'asse del muro: lato indefinito
     const dir = norm(sub(B, A));
     const n = perp(dir);
     const side = (c.x - pj.point.x) * n.x + (c.y - pj.point.y) * n.y > 0 ? 1 : -1;
     const nn = mul(n, side); // normale verso il mobile
-    const faceDist = pj.dist; // il muro è una linea: lo spessore non conta
-    // ingombro del mobile lungo la normale con la rotazione attuale
-    const ext = Math.abs(nn.x * uw.x + nn.y * uw.y) * (it.w / 2) + Math.abs(nn.x * ud.x + nn.y * ud.y) * (it.d / 2);
-    const crossing = faceDist < ext;
-    const gap = faceDist - it.d / 2;
-    if (!crossing && Math.abs(gap) > MAGNET) continue;
-    if (pj.dist < 1) continue; // centro sull'asse del muro: lato indefinito
+    // distanza tra il retro del mobile (girato verso questo muro) e la linea del muro: conta solo
+    // la profondità. La larghezza non decide il muro: una cucina lunga vicino a un angolo
+    // "attraversa" il muro di fianco, ma va appoggiata a quello dietro (poi scorre fuori dall'angolo)
+    const gap = pj.dist - it.d / 2;
+    if (gap > MAGNET) continue;
+    // a parità di distanza vince il muro che non obbliga a girare il mobile
+    const turn = (1 - (ud.x * nn.x + ud.y * nn.y)) * 8;
+    const score = Math.max(0, gap) + turn;
     // il fronte (z+ locale = +y in pianta) deve puntare verso nn: rotazione tale che (−sin r, cos r) = nn
     const rotation = Math.atan2(-nn.x, nn.y);
     const pos = add(pj.point, mul(nn, it.d / 2));
-    const d = crossing ? -1 + faceDist / 1000 : Math.abs(gap);
-    if (!best || d < best.d) best = { x: pos.x, y: pos.y, rotation, d, wall: w.id, dir, nn };
+    if (!best || score < best.d) best = { x: pos.x, y: pos.y, rotation, d: score, wall: w.id, dir, nn };
   }
   if (!best) return null;
 

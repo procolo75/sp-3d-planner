@@ -56,3 +56,25 @@ describe('pilastri', () => {
     expect(magnetPillar(p, { ...it, x: 200, y: 120 })).toBeNull();
   });
 });
+
+import { magnetToWall } from './snapping';
+
+describe('calamita dei mobili', () => {
+  it('una cucina lunga vicino a un angolo si appoggia alla parete dietro, non al muro di fianco', () => {
+    const p = dr(ep());
+    const o = addN(p, { x: 0, y: 0 });
+    const a = addN(p, { x: 500, y: 0 });
+    const b = addN(p, { x: 0, y: 400 });
+    addW(p, o, a, 20, 280);
+    addW(p, o, b, 20, 280);
+    const it = { id: 'k', catalogId: 'kLinear', z: 0, rotation: 0, w: 360, d: 60, h: 215 };
+    // centro a 150 dal muro di fianco (meno di metà lunghezza) e a 35 dalla parete dietro
+    const m = magnetToWall(p, { ...it, x: 150, y: 35 })!;
+    expect(m.rotation).toBeCloseTo(0, 5);
+    expect(m.y).toBe(30);
+    expect(m.x).toBe(180); // scorre fuori dall'angolo
+    // girata di 90°, vicino al muro x = 0 si appoggia a quello
+    const v = magnetToWall(p, { ...it, rotation: -Math.PI / 2, x: 40, y: 200 })!;
+    expect(v.x).toBe(30);
+  });
+});
