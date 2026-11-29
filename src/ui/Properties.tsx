@@ -458,6 +458,19 @@ export function Properties() {
             <Num tip="Altezza da terra (es. per pensili e mensole)" label="Da terra" value={it.z} onChange={(v) => st.updateItem(it.id, { z: Math.max(0, v) })} />
           </>
         )}
+        {cat?.kitchen && (
+          <>
+            <p className="muted small" style={{ margin: '2px 0 6px' }} data-tip="Piano di lavoro a 90 cm, pensili alti 70 cm in cima all'altezza totale">
+              Lunghezza: i moduli si ridistribuiscono da soli (lavello, lavastoviglie, cassetti, fuochi con forno). Altezza = sommità dei pensili.
+            </p>
+            <label className="check" data-tip="Lavello a destra e piano cottura a sinistra">
+              <input type="checkbox" checked={!!it.flip} onChange={(e) => st.updateItem(it.id, { flip: e.target.checked || undefined })} /> Lavello a destra
+            </label>
+            <label className="check" data-tip="Toglie i pensili sopra le basi (la cappa resta)">
+              <input type="checkbox" checked={!it.noUpper} onChange={(e) => st.updateItem(it.id, { noUpper: e.target.checked ? undefined : true })} /> Pensili
+            </label>
+          </>
+        )}
         <Num label="Rotazione" unit="°" value={Math.round(((((it.rotation * 180) / Math.PI) % 360) + 360) % 360)} onChange={(v) => st.updateItem(it.id, { rotation: (v * Math.PI) / 180 })} />
         {cat &&
           colorSlots(cat).map((base, i) => (
@@ -469,7 +482,7 @@ export function Properties() {
         <div className="row">
           <button onClick={() => st.updateItem(it.id, { rotation: it.rotation + Math.PI / 2 })} data-tip="Ruota di 90° (tasto R; Shift+R per 15°)">⟳ 90°</button>
           <button onClick={() => st.duplicateItem(it.id)} data-tip="Crea una copia accanto (⌘D)">Duplica</button>
-          <button onClick={() => st.updateItem(it.id, { w: cat.w, d: cat.d, h: cat.h, color: undefined, color2: undefined, open: undefined })} data-tip="Torna alle misure e ai colori originali">Ripristina</button>
+          <button onClick={() => st.updateItem(it.id, { w: cat.w, d: cat.d, h: cat.h, color: undefined, color2: undefined, open: undefined, flip: undefined, noUpper: undefined })} data-tip="Torna alle misure e ai colori originali">Ripristina</button>
         </div>
         <button className="danger" onClick={() => st.deleteItem(it.id)}>
           Elimina

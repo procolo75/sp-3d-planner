@@ -724,7 +724,7 @@ const tmpPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 function Item3D({ it, selected, interactive = true }: { it: Item; selected: boolean; interactive?: boolean }) {
   const cat = CATALOG_BY_ID[it.catalogId];
-  const parts = useMemo(() => (cat ? itemParts(cat, { w: it.w, d: it.d, h: it.h, color: it.color, color2: it.color2, open: it.open }) : []), [cat, it.w, it.d, it.h, it.color, it.color2, it.open]);
+  const parts = useMemo(() => (cat ? itemParts(cat, { w: it.w, d: it.d, h: it.h, color: it.color, color2: it.color2, open: it.open, flip: it.flip, noUpper: it.noUpper }) : []), [cat, it.w, it.d, it.h, it.color, it.color2, it.open, it.flip, it.noUpper]);
   const drag = useRef<{ off: THREE.Vector3 } | null>(null);
   const controls = useThree((s) => s.controls) as any;
   if (!cat) return null;

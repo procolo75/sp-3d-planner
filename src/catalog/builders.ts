@@ -312,3 +312,183 @@ export function pelletStove(w: number, d: number, h: number, c: string): Part[] 
     cyl(0, h, -d / 4, 4, 15, '#3b3f45'),
   ];
 }
+
+// --- cucina -----------------------------------------------------------------------
+
+export const WORKTOP = '#d8d4cc';
+const BASE_TOP = 90; // piano di lavoro a 90 cm
+const WALL_H = 70; // pensili alti 70
+const WALL_D = 35;
+
+export interface KitchenOpts {
+  /** lavello a destra e piano cottura a sinistra (composizione specchiata) */
+  flip?: boolean;
+  /** senza pensili (resta la cappa sopra il piano cottura) */
+  noUpper?: boolean;
+}
+
+type ModKind = 'doors' | 'drawers' | 'sink' | 'dw' | 'hob';
+
+/**
+ * Moduli della cucina lineare, da sinistra a destra: lavello, lavastoviglie, piano di lavoro
+ * (cassetti e ante), piano cottura con forno sotto, ancora cassetti. I moduli "di riempimento"
+ * si dividono lo spazio che avanza in parti uguali da al massimo 60 cm.
+ */
+export function kitchenModules(W: number): { kind: ModKind; w: number }[] {
+  let sink = W >= 240 ? 90 : W >= 170 ? 80 : 60;
+  const hob = 60;
+  const dw = W >= 240 ? 60 : 0;
+  let rest = W - sink - hob - dw;
+  if (rest < 0) {
+    // cucina cortissima: lavello e fuochi si dividono quello che c'è
+    const h = Math.max(20, W / 2);
+    return [{ kind: 'sink', w: h }, { kind: 'hob', w: W - h }];
+  }
+  if (rest > 0 && rest < 30) {
+    sink += rest;
+    rest = 0;
+  }
+  const k = rest > 0 ? Math.ceil(rest / 60 - 1e-6) : 0;
+  const fw = k ? rest / k : 0;
+  const left = k >= 4 ? 1 : 0;
+  const right = k >= 2 ? 1 : 0;
+  const mid = k - left - right;
+  const mods: { kind: ModKind; w: number }[] = [];
+  for (let i = 0; i < left; i++) mods.push({ kind: 'doors', w: fw });
+  mods.push({ kind: 'sink', w: sink });
+  if (dw) mods.push({ kind: 'dw', w: dw });
+  for (let i = 0; i < mid; i++) mods.push({ kind: i === 0 ? 'drawers' : 'doors', w: fw });
+  mods.push({ kind: 'hob', w: hob });
+  for (let i = 0; i < right; i++) mods.push({ kind: 'drawers', w: fw });
+  return mods;
+}
+
+/** frontale (anta o cassetto) con maniglia a barra orizzontale */
+function front(x: number, y: number, z: number, w: number, h: number, c: string, handleY: number | null = y + h - 6): Part[] {
+  const parts: Part[] = [box(x, y, z, w - 0.6, h - 0.6, 1.8, shade(c, -0.04))];
+  if (handleY !== null) parts.push(box(x, handleY, z + 1.6, Math.min(32, w * 0.55), 1.2, 1.4, STEEL));
+  return parts;
+}
+
+/**
+ * Cucina lineare completa alle misure reali: zoccolo, basi da 90 col piano di lavoro, schienale,
+ * pensili (in alto fino all'altezza H) e cappa a camino sopra i fuochi.
+ * x = lunghezza, origine al centro, z+ = fronte. Ricostruita a ogni cambio di misura (non scala).
+ */
+export function linearKitchen(W: number, D: number, H: number, c: string, opts: KitchenOpts = {}): Part[] {
+  const zf = D / 2 + 0.9; // fronti a filo del corpo
+  const parts: Part[] = [
+    box(0, 0, -3, W, 10, D - 6, BLACK), // zoccolo arretrato
+    box(0, 10, -1, W, 76, D - 2, c), // corpi
+    box(0, 86, 1, W, 4, D + 2, WORKTOP), // piano di lavoro (sporge 2 cm)
+  ];
+  const wallBottom = H - WALL_H;
+  const upper = H - BASE_TOP >= WALL_H + 40;
+  const zb = -D / 2 + WALL_D / 2; // pensili contro il muro
+  if (upper) parts.push(box(0, BASE_TOP, -D / 2 + 0.5, W, wallBottom - BASE_TOP, 1, shade(WORKTOP, 0.08))); // schienale
+  const flip = opts.flip ? -1 : 1;
+  let x0 = -W / 2;
+  for (const m of kitchenModules(W)) {
+    const cx = flip * (x0 + m.w / 2);
+    const w = m.w;
+    x0 += m.w;
+    if (m.kind === 'drawers') {
+      for (const [y, h] of [[10.5, 30], [40.5, 25], [65.5, 20.5]]) parts.push(...front(cx, y, zf, w, h, c));
+    } else if (m.kind === 'dw') {
+      parts.push(...front(cx, 10.5, zf, w, 75.5, c)); // lavastoviglie a scomparsa: un'anta sola
+    } else if (m.kind === 'hob') {
+      // forno da incasso sotto i fuochi, cassetto in basso
+      parts.push(...front(cx, 10.5, zf, w, 16, c));
+      parts.push(box(cx, 27, zf, w - 1, 58.5, 1.8, BLACK), box(cx, 36, zf + 1, w - 8, 36, 0.4, '#3a3d42'), box(cx, 77, zf + 1.6, w - 14, 1.6, 2, STEEL));
+      parts.push(box(cx, 90, 2, w * 0.9, 0.8, 50, BLACK));
+      for (const [dx, dz] of [[-0.25, -12], [0.25, -12], [-0.25, 12], [0.25, 12]]) parts.push(cyl(cx + dx * w, 90.8, 2 + dz, dz < 0 ? 9 : 7, 0.4, '#4a4d52'));
+    } else {
+      const n = w > 50 ? 2 : 1;
+      for (let i = 0; i < n; i++) parts.push(...front(cx - w / 2 + (w / n) * (i + 0.5), 10.5, zf, w / n, 75.5, c));
+      if (m.kind === 'sink') {
+        parts.push(box(cx, 86.4, 4, Math.min(w - 12, 80), 3.8, 42, STEEL), box(cx, 86.6, 4, Math.min(w - 16, 76), 3.8, 38, '#9ea3a8'));
+        parts.push(cyl(cx, 90, -D / 2 + 9, 1.6, 26, STEEL), box(cx, 113, -D / 2 + 15, 2.4, 2.4, 14, STEEL));
+      }
+    }
+    // in alto: cappa sopra i fuochi, pensili sul resto
+    if (m.kind === 'hob') {
+      const hb = upper ? wallBottom : Math.min(H - 30, 155);
+      parts.push(box(cx, hb, -D / 2 + 25, Math.max(w, 60), 6, 50, STEEL), box(cx, hb + 6, -D / 2 + 14, 28, H - hb - 6, 26, STEEL));
+    } else if (upper && !opts.noUpper) {
+      parts.push(box(cx, wallBottom, zb, w, WALL_H, WALL_D, c));
+      const n = w > 50 ? 2 : 1;
+      for (let i = 0; i < n; i++) parts.push(...front(cx - w / 2 + (w / n) * (i + 0.5), wallBottom, WALL_D / 2 + zb + 0.9, w / n, WALL_H, c, wallBottom + 5));
+    }
+  }
+  return parts;
+}
+
+/** colonna forno: cassetti in basso, forno e microonde a colonna, anta sopra */
+export function ovenColumn(w: number, d: number, h: number, c: string): Part[] {
+  const zf = d / 2 + 0.9;
+  const parts: Part[] = [box(0, 0, -3, w, 10, d - 6, BLACK), box(0, 10, -1, w, h - 10, d - 2, c)];
+  parts.push(...front(0, 10.5, zf, w, 34, c), ...front(0, 44.5, zf, w, 30, c));
+  // forno 60 × 60
+  parts.push(box(0, 75, zf, w - 1, 59, 1.8, BLACK), box(0, 84, zf + 1, w - 8, 36, 0.4, '#3a3d42'), box(0, 126, zf + 1.6, w - 14, 1.6, 2, STEEL), box(0, 129.5, zf + 1, w - 20, 2.5, 0.4, '#6fb3d9'));
+  // microonde / combinato 45
+  parts.push(box(0, 134, zf, w - 1, 45, 1.8, BLACK), box(-4, 139, zf + 1, w - 20, 32, 0.4, '#3a3d42'), box(w / 2 - 7, 140, zf + 1, 6, 32, 0.4, '#55595e'));
+  // anta in alto
+  if (h - 179 > 15) parts.push(...front(0, 179, zf, w, h - 179, c, 183));
+  return parts;
+}
+
+/** colonna frigo da incasso: due ante (frigo sopra, freezer sotto) */
+export function fridgeColumn(w: number, d: number, h: number, c: string): Part[] {
+  const zf = d / 2 + 0.9;
+  const parts: Part[] = [box(0, 0, -3, w, 10, d - 6, BLACK), box(0, 10, -1, w, h - 10, d - 2, c)];
+  const split = 10 + (h - 10) * 0.36;
+  parts.push(box(0, 10.5, zf, w - 0.6, split - 10.8, 1.8, shade(c, -0.04)), box(w / 2 - 5, split - 30, zf + 1.6, 1.4, 22, 1.4, STEEL));
+  parts.push(box(0, split + 0.3, zf, w - 0.6, h - split - 0.6, 1.8, shade(c, -0.04)), box(w / 2 - 5, split + 8, zf + 1.6, 1.4, 30, 1.4, STEEL));
+  return parts;
+}
+
+/** vetrinetta: base chiusa, vetrina con ripiani e piatti, ante a vetro col telaio */
+export function displayCabinet(w: number, d: number, h: number, c: string, wall = false): Part[] {
+  const t = 2;
+  const parts: Part[] = [];
+  const baseH = wall ? 0 : 10;
+  const lowH = wall ? 0 : Math.min(80, h * 0.38);
+  const y0 = baseH + lowH; // inizio vetrina
+  if (!wall) {
+    parts.push(box(0, 0, -2, w - 4, baseH, d - 6, shade(c, -0.25)));
+    parts.push(box(0, baseH, 0, w, lowH, d, c));
+    const n = w > 60 ? 2 : 1;
+    for (let i = 0; i < n; i++) parts.push(...front(-w / 2 + (w / n) * (i + 0.5), baseH + 0.5, d / 2 + 0.9, w / n, lowH - 1, c, baseH + lowH - 8));
+  }
+  // cassa della vetrina: fianchi, cielo, fondo, schiena
+  const top = h;
+  parts.push(box(-w / 2 + t / 2, y0, 0, t, top - y0, d, c), box(w / 2 - t / 2, y0, 0, t, top - y0, d, c), box(0, top - t, 0, w, t, d, c), box(0, y0, 0, w, t, d, c), box(0, y0, -d / 2 + 0.5, w - 2 * t, top - y0, 1, shade(c, 0.06)));
+  const rows = Math.max(2, Math.round((top - y0) / 38));
+  const rh = (top - y0 - t) / rows;
+  const cols = ['#f7f6f2', '#d9e4ea', '#e8dccb'];
+  for (let r = 1; r <= rows; r++) {
+    const y = y0 + rh * r - (r === rows ? 0 : 0.8);
+    if (r < rows) parts.push(box(0, y, 0, w - 2 * t, 0.8, d - 3, GLASS, 0.5));
+    // pile di piatti e bicchieri sul ripiano sotto
+    const yb = y0 + rh * (r - 1) + (r === 1 ? t : 0.8);
+    const k = Math.max(1, Math.floor((w - 8) / 24));
+    const cw = (w - 2 * t) / k;
+    for (let i = 0; i < k; i++) {
+      const x = -w / 2 + t + cw * (i + 0.5);
+      if ((i + r) % 2) parts.push(cyl(x - cw * 0.2, yb, -2, 3, Math.min(12, rh * 0.45), GLASS, 0.6), cyl(x + cw * 0.2, yb, 2, 3, Math.min(9, rh * 0.35), GLASS, 0.6));
+      else parts.push(cyl(x, yb, -1, Math.min(11, cw / 2 - 1.5, d / 2 - 4), Math.min(6, rh * 0.25), cols[(i + r) % cols.length]));
+    }
+  }
+  // ante a vetro col telaio
+  const n = w > 60 ? 2 : 1;
+  const dw = w / n;
+  const zf = d / 2 + 0.9;
+  for (let i = 0; i < n; i++) {
+    const x = -w / 2 + dw * (i + 0.5);
+    const hh = top - y0;
+    parts.push(box(x, y0 + 0.5, zf, dw - 1, hh - 1, 0.6, GLASS, 0.25));
+    parts.push(box(x - dw / 2 + 2, y0 + 0.5, zf, 3, hh - 1, 1.8, c), box(x + dw / 2 - 2, y0 + 0.5, zf, 3, hh - 1, 1.8, c), box(x, y0 + 0.5, zf, dw - 1, 3, 1.8, c), box(x, top - 3.5, zf, dw - 1, 3, 1.8, c));
+    parts.push(box(x + (i % 2 ? -1 : 1) * (dw / 2 - 6), y0 + (wall ? 4 : hh * 0.45), zf + 1.6, 1.4, wall ? 1.4 : 14, 1.4, STEEL));
+  }
+  return parts;
+}

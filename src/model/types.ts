@@ -67,6 +67,10 @@ export interface Item {
   color2?: string;
   /** porte a scomparsa: apertura 0 (chiusa) … 1 (tutta aperta) */
   open?: number;
+  /** cucina lineare: composizione specchiata (lavello a destra) */
+  flip?: boolean;
+  /** cucina lineare: senza pensili */
+  noUpper?: boolean;
 }
 
 export interface RoomLabel {

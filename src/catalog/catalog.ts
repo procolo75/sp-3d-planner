@@ -31,9 +31,17 @@ export interface CatalogItem {
   pocket?: { luce: number; h: number; glass?: boolean };
   /** elemento della casa (pilastro): alto come i muri, si appoggia alle pareti e negli angoli, in 3D sembra un muro */
   structure?: boolean;
+  /**
+   * mobile parametrico: le parti si ricostruiscono alle misure reali invece di scalare
+   * (es. cucina lineare: cambiando lunghezza si aggiungono moduli, non si allargano le ante)
+   */
+  build?: (w: number, d: number, h: number, opts: KitchenOpts) => Part[];
+  /** opzioni della cucina lineare nel pannello proprietà */
+  kitchen?: boolean;
 }
 
 import { BLACK, CERAMIC, DARK, FABRIC, FABRIC2, GLASS, GREY, STEEL, WHITE, WOOD, WOOD_D, armchair, bed, box, cabinet, chair, cornerSofa, cyl, drawers, kitchenBase, lamp, plant, shelf, shiftPart, sofa, sph, table, wallCabinet } from './builders';
+import { displayCabinet, fridgeColumn, linearKitchen, ovenColumn, type KitchenOpts } from './builders';
 import { shade, bathtub, cornerTub, freeTub, pelletStove, pocketDoubleDoor, radiator, showerBox, showerTray, splitAc, towelWarmer } from './builders';
 import { IKEA } from './ikea';
 export { shade } from './builders';
@@ -96,7 +104,13 @@ add({ id: 'kOven', name: 'Forno', category: 'Cucina', w: 60, d: 60, h: 90, parts
 add({ id: 'kDw', name: 'Lavastoviglie', category: 'Cucina', w: 60, d: 60, h: 90, parts: kitchenBase(60, WHITE, 'dw') });
 add({ id: 'fridge', name: 'Frigorifero', category: 'Cucina', w: 60, d: 65, h: 190, parts: [box(0, 0, 0, 60, 190, 65, STEEL), box(0, 120, 33, 58, 1, 1, DARK), box(25, 60, 34, 2, 40, 2, DARK), box(25, 140, 34, 2, 30, 2, DARK)] });
 add({ id: 'fridgeAm', name: 'Frigo americano', category: 'Cucina', w: 90, d: 72, h: 180, parts: [box(0, 0, 0, 90, 180, 72, STEEL), box(0, 0, 36.5, 1, 180, 1, DARK), box(-4, 70, 38, 2, 50, 2, DARK), box(4, 70, 38, 2, 50, 2, DARK)] });
-add({ id: 'kTall', name: 'Colonna forno', category: 'Cucina', w: 60, d: 60, h: 220, parts: [...cabinet(60, 60, 220, WHITE, 1), box(0, 85, 31, 56, 55, 1, BLACK)] });
+/** voce parametrica: le parti di default sono quelle costruite alle misure di default */
+const param = (it: Omit<CatalogItem, 'parts'> & { build: NonNullable<CatalogItem['build']> }) => add({ ...it, parts: it.build(it.w, it.d, it.h, {}) });
+param({ id: 'kLinear', name: 'Cucina lineare completa (lunghezza a piacere)', category: 'Cucina', w: 300, d: 60, h: 215, color: WHITE, kitchen: true, build: (w, d, h, o) => linearKitchen(w, d, h, WHITE, o) });
+param({ id: 'kTall', name: 'Colonna forno', category: 'Cucina', w: 60, d: 60, h: 215, color: WHITE, build: (w, d, h) => ovenColumn(w, d, h, WHITE) });
+param({ id: 'kFridgeCol', name: 'Colonna frigo da incasso', category: 'Cucina', w: 60, d: 60, h: 215, color: WHITE, build: (w, d, h) => fridgeColumn(w, d, h, WHITE) });
+param({ id: 'vetrinetta', name: 'Vetrinetta', category: 'Cucina', w: 90, d: 40, h: 195, color: WOOD, build: (w, d, h) => displayCabinet(w, d, h, WOOD) });
+param({ id: 'vetrinettaW', name: 'Pensile a vetro', category: 'Cucina', w: 90, d: 35, h: 70, z: 145, color: WHITE, build: (w, d, h) => displayCabinet(w, d, h, WHITE, true) });
 add({ id: 'kWall60', name: 'Pensile 60', category: 'Cucina', w: 60, d: 35, h: 70, z: 145, parts: wallCabinet(60, WHITE) });
 add({ id: 'kWall90', name: 'Pensile 90', category: 'Cucina', w: 90, d: 35, h: 70, z: 145, parts: wallCabinet(90, WHITE) });
 add({ id: 'hood', name: 'Cappa', category: 'Cucina', w: 60, d: 50, h: 60, z: 155, parts: [box(0, 0, 0, 60, 10, 50, STEEL), box(0, 10, -8, 26, 50, 26, STEEL)] });
@@ -196,7 +210,8 @@ export const pocketItemSize = (luce: number, h: number) => ({ w: 2 * luce + 10, 
 export const POCKET_OPEN_DEFAULT = 0.5;
 
 /** Parti di un mobile posizionato: le porte a scomparsa si ricostruiscono alle misure reali e con l'apertura attuale */
-export function itemParts(cat: CatalogItem, it: { w: number; d: number; h: number; color?: string; color2?: string; open?: number }): Part[] {
+export function itemParts(cat: CatalogItem, it: { w: number; d: number; h: number; color?: string; color2?: string; open?: number; flip?: boolean; noUpper?: boolean }): Part[] {
+  if (cat.build) return recolor(cat, cat.build(it.w, it.d, it.h, { flip: it.flip, noUpper: it.noUpper }), it.color, it.color2);
   if (!cat.pocket) return scaledParts(cat, it.w, it.d, it.h, it.color, it.color2);
   const { luce, h } = pocketSize(it);
   const c = it.color ?? cat.color ?? WHITE;
@@ -273,17 +288,30 @@ export function colorSlots(cat: CatalogItem): string[] {
   return slotsOf(cat).bases;
 }
 
+/** colore di una parte con i colori scelti dall'utente (famiglie di colorSlots) */
+function partColor(slots: Slots | null, pt: Part, picked: (string | undefined)[]) {
+  const m = slots?.member.get(pt.c);
+  const nc = m && pt.o === undefined ? picked[m[0]] : undefined;
+  return nc ? (m![1] ? shade(nc, m![1]) : nc) : pt.c;
+}
+
+/** parti di un mobile parametrico (già alle misure reali) con i colori scelti */
+function recolor(cat: CatalogItem, parts: Part[], color?: string, color2?: string): Part[] {
+  if (!color && !color2) return parts;
+  const slots = slotsOf(cat);
+  return parts.map((pt) => ({ ...pt, c: partColor(slots, pt, [color, color2]) }));
+}
+
 /** Parti scalate alle misure dell'oggetto (w,d,h possono differire dal default), con i colori scelti. */
 export function scaledParts(cat: CatalogItem, w: number, d: number, h: number, color?: string, color2?: string): Part[] {
+  if (cat.build) return recolor(cat, cat.build(w, d, h, {}), color, color2);
   const sx = w / cat.w;
   const sy = h / cat.h;
   const sz = d / cat.d;
   const slots = color || color2 ? slotsOf(cat) : null;
   const picked = [color, color2];
   return cat.parts.map((pt) => {
-    const m = slots?.member.get(pt.c);
-    const nc = m && pt.o === undefined ? picked[m[0]] : undefined;
-    const c = nc ? (m![1] ? shade(nc, m![1]) : nc) : pt.c;
+    const c = partColor(slots, pt, picked);
     if (pt.t === 'box') return { ...pt, c, p: [pt.p[0] * sx, pt.p[1] * sy, pt.p[2] * sz], s: [pt.s[0] * sx, pt.s[1] * sy, pt.s[2] * sz] };
     if (pt.t === 'cyl') return { ...pt, c, p: [pt.p[0] * sx, pt.p[1] * sy, pt.p[2] * sz], r: pt.r * Math.min(sx, sz), h: pt.h * sy };
     return { ...pt, c, p: [pt.p[0] * sx, pt.p[1] * sy, pt.p[2] * sz], r: pt.r * Math.min(sx, sy, sz) };

@@ -1195,7 +1195,7 @@ function OpeningSymbol({ p, o, selected, ghost }: { p: Project; o: Opening; sele
 
 function ItemSymbol({ it, selected, z, ghost }: { it: Item; selected: boolean; z: number; ghost?: boolean }) {
   const cat = CATALOG_BY_ID[it.catalogId];
-  const parts = useMemo(() => (cat ? itemParts(cat, { w: it.w, d: it.d, h: it.h, color: it.color, color2: it.color2, open: it.open }) : []), [cat, it.w, it.d, it.h, it.color, it.color2, it.open]);
+  const parts = useMemo(() => (cat ? itemParts(cat, { w: it.w, d: it.d, h: it.h, color: it.color, color2: it.color2, open: it.open, flip: it.flip, noUpper: it.noUpper }) : []), [cat, it.w, it.d, it.h, it.color, it.color2, it.open, it.flip, it.noUpper]);
   if (!cat) return null;
   const sorted = [...parts].sort((a, b) => topOf(a) - topOf(b));
   const deg = (it.rotation * 180) / Math.PI;
