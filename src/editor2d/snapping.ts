@@ -1,4 +1,4 @@
-import { add, computeRooms, dist, lineIntersect, mul, norm, perp, pointInPolygon, projectOnSegment, sub, type V, type WallCorners } from '../model/geom';
+import { add, computeRooms, dist, dot, lineIntersect, mul, norm, perp, pointInPolygon, projectOnSegment, sub, type V, type WallCorners } from '../model/geom';
 import type { Derived } from '../model/derived';
 import type { Item, Opening, Project } from '../model/types';
 import { CATALOG_BY_ID } from '../catalog/catalog';
@@ -55,7 +55,10 @@ export function magnetToWall(p: Project, it: Item, _der?: Derived): { x: number;
     const pos = add(pj.point, mul(nn, it.d / 2));
     if (!best || score < best.d) best = { x: pos.x, y: pos.y, rotation, d: score, wall: w.id, dir, nn };
   }
-  if (!best) return null;
+  if (!best) {
+    const free = snapToItems(p, it, { x: it.x, y: it.y }, it.rotation, null);
+    return free && { x: Math.round(free.x * 10) / 10, y: Math.round(free.y * 10) / 10, rotation: free.rotation };
+  }
 
   // evita i muri perpendicolari negli angoli: sposta il mobile lungo il muro
   let pos = { x: best.x, y: best.y };
@@ -85,11 +88,93 @@ export function magnetToWall(p: Project, it: Item, _der?: Derived): { x: number;
     if (!moved) break;
   }
 
+  // si accosta ai mobili vicini, scorrendo solo lungo il muro
+  const near = snapToItems(p, it, pos, best.rotation, best.dir);
+  if (near) pos = near;
+
   // conserva rotazioni equivalenti vicine a quella attuale (evita salti di 2π)
   let r = best.rotation;
   while (r - it.rotation > Math.PI) r -= 2 * Math.PI;
   while (it.rotation - r > Math.PI) r += 2 * Math.PI;
   return { x: Math.round(pos.x * 10) / 10, y: Math.round(pos.y * 10) / 10, rotation: r };
+}
+
+const ITEM_SNAP = 20; // cm: distanza entro cui un mobile si accosta a un altro
+const ITEM_ALIGN = 10; // cm: entro cui allinea fronte/retro/centro a quelli del vicino
+
+/** partecipa all'aggancio tra mobili: niente porte nel muro, pilastri o oggetti piatti (tappeti) */
+function snappable(it: Item) {
+  const cat = CATALOG_BY_ID[it.catalogId];
+  return !cat?.pocket && !cat?.structure && it.h >= 5;
+}
+
+/**
+ * Aggancio ai mobili già presenti: accosta i bordi del mobile a quelli di un vicino (fianco a
+ * fianco o fronte/retro) e ne allinea fronte, retro o centro. Contano solo i mobili alla stessa
+ * quota (i pensili si agganciano ai pensili, le basi alle basi) e paralleli (a meno di 90°).
+ * Con `along` (direzione del muro a cui è appoggiato) il mobile scorre solo lungo il muro;
+ * senza, se trova un vicino ne prende anche l'orientamento (a multipli di 90°).
+ * Ritorna null se non c'è nessun mobile abbastanza vicino.
+ */
+export function snapToItems(p: Project, it: Item, at: V, rotation: number, along: V | null): { x: number; y: number; rotation: number } | null {
+  if (!snappable(it)) return null;
+  const others = Object.values(p.items).filter((o) => o.id !== it.id && snappable(o) && o.z < it.z + it.h - 1 && it.z < o.z + o.h - 1);
+  if (!others.length) return null;
+  const quarter = (a: number) => Math.round(a / (Math.PI / 2));
+  const off = (a: number) => Math.abs(a - quarter(a) * (Math.PI / 2));
+  const R = Math.max(it.w, it.d) / 2 + ITEM_SNAP;
+
+  // riferimento: il vicino più vicino tra quelli compatibili con l'orientamento
+  let ref: Item | null = null;
+  let rd = Infinity;
+  for (const o of others) {
+    if (along && off(o.rotation - rotation) > 0.05) continue;
+    const d = dist(o, at) - Math.max(o.w, o.d) / 2;
+    if (d < R && d < rd) {
+      rd = d;
+      ref = o;
+    }
+  }
+  if (!ref) return null;
+  const rot = along ? rotation : ref.rotation + quarter(rotation - ref.rotation) * (Math.PI / 2);
+
+  // assi del riferimento; estensioni del mobile lungo quegli assi
+  const ex = { x: Math.cos(ref.rotation), y: Math.sin(ref.rotation) };
+  const ey = perp(ex);
+  const swap = Math.abs(quarter(rot - ref.rotation)) % 2 === 1;
+  const hx = (swap ? it.d : it.w) / 2;
+  const hy = (swap ? it.w : it.d) / 2;
+  const cx = dot(at, ex);
+  const cy = dot(at, ey);
+
+  // spostamenti candidati per asse; vince la priorità più bassa (accostarsi batte allinearsi)
+  const best: Record<'x' | 'y', { s: number; k: number } | null> = { x: null, y: null };
+  const offer = (axis: 'x' | 'y', s: number, k: number) => {
+    if (!best[axis] || k < best[axis]!.k) best[axis] = { s, k };
+  };
+  for (const o of others) {
+    if (off(o.rotation - ref.rotation) > 0.05) continue;
+    const oswap = Math.abs(quarter(o.rotation - ref.rotation)) % 2 === 1;
+    const me = { x: { c: cx, h: hx }, y: { c: cy, h: hy } };
+    const ot = { x: { c: dot(o, ex), h: (oswap ? o.d : o.w) / 2 }, y: { c: dot(o, ey), h: (oswap ? o.w : o.d) / 2 } };
+    for (const [a, b] of [['x', 'y'], ['y', 'x']] as const) {
+      // sull'altro asse devono affacciarsi
+      if (Math.abs(me[b].c - ot[b].c) >= me[b].h + ot[b].h - 1) continue;
+      // bordo contro bordo su questo asse (anche se ci sta entrando dentro)
+      const target = me[a].c >= ot[a].c ? ot[a].c + ot[a].h + me[a].h : ot[a].c - ot[a].h - me[a].h;
+      const sa = target - me[a].c;
+      if (Math.abs(sa) >= ITEM_SNAP) continue;
+      offer(a, sa, Math.abs(sa));
+      // accostati: allinea fronte, retro o centro sull'altro asse
+      for (const sb of [ot[b].c + ot[b].h - (me[b].c + me[b].h), ot[b].c - ot[b].h - (me[b].c - me[b].h), ot[b].c - me[b].c]) {
+        if (Math.abs(sb) < ITEM_ALIGN) offer(b, sb, ITEM_SNAP + Math.abs(sb));
+      }
+    }
+  }
+  if (!best.x && !best.y) return null;
+  let shift = add(mul(ex, best.x?.s ?? 0), mul(ey, best.y?.s ?? 0));
+  if (along) shift = mul(along, dot(shift, along)); // appoggiato al muro: non staccarlo
+  return { x: at.x + shift.x, y: at.y + shift.y, rotation: rot };
 }
 
 /**

@@ -78,3 +78,34 @@ describe('calamita dei mobili', () => {
     expect(v.x).toBe(30);
   });
 });
+
+describe('aggancio tra mobili', () => {
+  const base = (id: string, x: number, y: number, extra: Partial<import('../model/types').Item> = {}) => ({ id, catalogId: 'kBase60', x, y, z: 0, rotation: 0, w: 60, d: 60, h: 90, ...extra });
+
+  it('lungo il muro si accosta al fianco del mobile già presente', () => {
+    const p = dr(ep());
+    addW(p, addN(p, { x: 0, y: 0 }), addN(p, { x: 600, y: 0 }), 20, 280);
+    p.items.a = base('a', 200, 30);
+    // a destra, staccato di 12 cm: si accosta (x = 260); il muro lo tiene a y = 30
+    expect(magnetToWall(p, base('n', 272, 34))).toMatchObject({ x: 260, y: 30 });
+    // a sinistra, entrando dentro di 8 cm: esce fino a toccarlo
+    expect(magnetToWall(p, base('n', 148, 30))).toMatchObject({ x: 140, y: 30 });
+    // lontano: resta dov'è
+    expect(magnetToWall(p, base('n', 320, 30))).toMatchObject({ x: 320, y: 30 });
+  });
+
+  it('lontano dai muri si accosta e allinea il fronte, prendendo l\'orientamento del vicino', () => {
+    const p = dr(ep());
+    p.items.a = base('a', 200, 200, { rotation: Math.PI / 2 });
+    const m = magnetToWall(p, base('n', 205, 268, { rotation: 0.1 }))!;
+    expect(m.rotation).toBeCloseTo(0, 5); // multiplo di 90° rispetto al vicino, il più vicino al suo
+    expect([m.x, m.y]).toEqual([200, 260]);
+  });
+
+  it('i pensili non si agganciano alle basi, i tappeti a niente', () => {
+    const p = dr(ep());
+    p.items.a = base('a', 200, 200);
+    expect(magnetToWall(p, base('n', 268, 200, { catalogId: 'kWall60', z: 145, h: 70, d: 35 }))).toBeNull();
+    expect(magnetToWall(p, base('n', 268, 200, { catalogId: 'rug', h: 1 }))).toBeNull();
+  });
+});
