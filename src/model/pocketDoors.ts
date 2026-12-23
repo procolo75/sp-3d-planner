@@ -48,3 +48,12 @@ export function pocketOpenings(p: Project, vision = false): Opening[] {
   }
   return out;
 }
+
+/** copia del progetto con porte a battente e porte a scomparsa chiuse */
+export function closeAllDoors(p: Project): Project {
+  const openings = { ...p.openings };
+  for (const o of Object.values(openings)) if (o.type === 'door' || o.type === 'garage') openings[o.id] = { ...o, open: 0 };
+  const items = { ...p.items };
+  for (const it of Object.values(items)) if (CATALOG_BY_ID[it.catalogId]?.pocket) items[it.id] = { ...it, open: 0 };
+  return { ...p, openings, items };
+}

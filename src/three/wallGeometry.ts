@@ -8,6 +8,7 @@ export const S = 0.01;
 /**
  * Costruisce la geometria di un muro: due facce (con i fori delle aperture), tappo superiore,
  * spallette/architravi/davanzali delle aperture e testate libere.
+ * Gruppi: 0 = faccia L, 1 = faccia R, 2 = tutto il resto (per dare una tinta diversa a ogni faccia).
  */
 export function buildWallGeometry(p: Project, w: Wall, c: WallCorners, openings: Opening[], freeA: boolean, freeB: boolean): THREE.BufferGeometry {
   const A = p.nodes[w.a];
@@ -37,6 +38,7 @@ export function buildWallGeometry(p: Project, w: Wall, c: WallCorners, openings:
     .sort((a, b) => a.u0 - b.u0);
 
   // facce laterali
+  const faceEnd: number[] = [];
   for (const side of [1, -1] as const) {
     const u0 = uOf(side === 1 ? c.aL : c.aR);
     const u1 = uOf(side === 1 ? c.bL : c.bR);
@@ -67,6 +69,7 @@ export function buildWallGeometry(p: Project, w: Wall, c: WallCorners, openings:
       }
     }
     geo.dispose();
+    faceEnd.push(positions.length / 3);
   }
 
   // tappo superiore (impronta con giunzioni)
@@ -96,8 +99,23 @@ export function buildWallGeometry(p: Project, w: Wall, c: WallCorners, openings:
 
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.addGroup(0, faceEnd[0], 0);
+  g.addGroup(faceEnd[0], faceEnd[1] - faceEnd[0], 1);
+  g.addGroup(faceEnd[1], positions.length / 3 - faceEnd[1], 2);
   g.computeVertexNormals();
   return g;
+}
+
+/**
+ * Divide il muro nelle sue tre parti (faccia L, faccia R, resto), una geometria ciascuna. Il path tracer
+ * confonde i materiali delle mesh che ne hanno più d'uno: meglio una mesh per ogni tinta.
+ */
+export function splitWallFaces(g: THREE.BufferGeometry): THREE.BufferGeometry[] {
+  return g.groups.map(({ start, count }) => {
+    const out = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal']) out.setAttribute(name, new THREE.Float32BufferAttribute(g.getAttribute(name).array.slice(start * 3, (start + count) * 3), 3));
+    return out;
+  });
 }
 
 /** Geometria del pavimento di una stanza (poligono in cm) a quota y (m). */

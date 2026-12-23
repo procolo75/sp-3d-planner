@@ -144,6 +144,10 @@ export function mergeCollinearAt(p: Project, nid: ID) {
   if (ws.length !== 2) return;
   const [w1, w2] = ws;
   if (Math.abs(w1.thickness - w2.thickness) > 0.01 || Math.abs(w1.height - w2.height) > 0.01 || w1.color !== w2.color) return;
+  // le facce guardate nel verso o1 → o2: se le tinte sono diverse i due muri restano separati
+  const [l1p, r1p] = w1.b === nid ? [w1.paintL, w1.paintR] : [w1.paintR, w1.paintL];
+  const [l2p, r2p] = w2.a === nid ? [w2.paintL, w2.paintR] : [w2.paintR, w2.paintL];
+  if (l1p?.code !== l2p?.code || r1p?.code !== r2p?.code) return;
   const o1 = w1.a === nid ? w1.b : w1.a;
   const o2 = w2.a === nid ? w2.b : w2.a;
   const N = p.nodes[nid];
@@ -151,7 +155,7 @@ export function mergeCollinearAt(p: Project, nid: ID) {
   const d2 = norm(sub(p.nodes[o2], N));
   if (Math.abs(cross(d1, d2)) > 0.002 || d1.x * d2.x + d1.y * d2.y > 0) return;
   // nuovo muro o1 -> o2
-  const nw: Wall = { ...w1, id: uid(), a: o1, b: o2 };
+  const nw: Wall = { ...w1, id: uid(), a: o1, b: o2, paintL: l1p, paintR: r1p };
   const l1 = dist(p.nodes[o1], N);
   for (const o of Object.values(p.openings)) {
     if (o.wallId === w1.id) {

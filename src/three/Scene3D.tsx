@@ -11,10 +11,10 @@ import { useStore } from '../model/store';
 import type { Camera, Item, Opening, Project } from '../model/types';
 import { useCoverage } from '../model/coverage';
 import { magnetToWall } from '../editor2d/snapping';
-import { buildFloorGeometry, buildWallGeometry, S } from './wallGeometry';
+import { buildFloorGeometry, buildWallGeometry, S, splitWallFaces } from './wallGeometry';
 import { partGeometry, partLook } from './partMeshes';
 import { floorSurface } from './textures';
-import { pocketOpenings } from '../model/pocketDoors';
+import { closeAllDoors, pocketOpenings } from '../model/pocketDoors';
 import { StyleApplier } from './StyleApplier';
 import { STYLE_NAMES, type RenderStyle } from './styles';
 import { AOEffect, LampLights, PathTraceView, SceneLights, SnapshotHandler } from './RenderEffects';
@@ -370,13 +370,21 @@ export function World({ cutaway, interactive, exportMode, focusAt }: { cutaway: 
       if (!byWall.has(o.wallId)) byWall.set(o.wallId, []);
       byWall.get(o.wallId)!.push(o);
     }
-    const out: { id: string; geo: THREE.BufferGeometry; color?: string }[] = [];
+    const out: { id: string; key: string; geo: THREE.BufferGeometry; color?: string }[] = [];
     for (const w of Object.values(project.walls)) {
       if (focusWalls && !focusWalls.has(w.id)) continue;
       const c = der.corners.get(w.id);
       if (!c) continue;
       const ww = cutaway ? { ...w, height: Math.min(w.height, 110) } : w;
-      out.push({ id: w.id, geo: buildWallGeometry(project, ww, c, byWall.get(w.id) ?? [], degree(project, w.a) === 1, degree(project, w.b) === 1), color: w.color });
+      const geo = buildWallGeometry(project, ww, c, byWall.get(w.id) ?? [], degree(project, w.a) === 1, degree(project, w.b) === 1);
+      if (w.paintL || w.paintR) {
+        // tinte diverse sulle due facce: una mesh per parte
+        splitWallFaces(geo).forEach((g, i) => out.push({ id: w.id, key: w.id + ':' + i, geo: g, color: [w.paintL?.hex, w.paintR?.hex][i] ?? w.color }));
+        geo.dispose();
+      } else {
+        geo.clearGroups();
+        out.push({ id: w.id, key: w.id, geo, color: w.color });
+      }
     }
     return out;
   }, [project, der, cutaway, focusWalls]);
@@ -430,7 +438,7 @@ export function World({ cutaway, interactive, exportMode, focusAt }: { cutaway: 
         const sel = selection?.kind === 'wall' && selection.id === g.id;
         return (
           <mesh
-            key={g.id}
+            key={g.key}
             geometry={g.geo}
             castShadow
             receiveShadow
@@ -502,16 +510,7 @@ export function World({ cutaway, interactive, exportMode, focusAt }: { cutaway: 
   );
 }
 
-/** copia del progetto con porte a battente e porte a scomparsa chiuse */
-function closeAllDoors(p: Project): Project {
-  const openings = { ...p.openings };
-  for (const o of Object.values(openings)) if (o.type === 'door' || o.type === 'garage') openings[o.id] = { ...o, open: 0 };
-  const items = { ...p.items };
-  for (const it of Object.values(items)) if (CATALOG_BY_ID[it.catalogId]?.pocket) items[it.id] = { ...it, open: 0 };
-  return { ...p, openings, items };
-}
-
-function Opening3D({ p, o, cutaway, isSel }: { p: Project; o: Opening; cutaway: boolean; isSel: boolean }) {
+export function Opening3D({ p, o, cutaway, isSel }: { p: Project; o: Opening; cutaway: boolean; isSel: boolean }) {
   const w = p.walls[o.wallId];
   if (!w) return null;
   const A = p.nodes[w.a];
@@ -722,7 +721,7 @@ function SlidingPanelMaterial({ finish, selected }: { finish: NonNullable<Openin
 
 const tmpPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-function Item3D({ it, selected, interactive = true }: { it: Item; selected: boolean; interactive?: boolean }) {
+export function Item3D({ it, selected, interactive = true }: { it: Item; selected: boolean; interactive?: boolean }) {
   const cat = CATALOG_BY_ID[it.catalogId];
   const parts = useMemo(() => (cat ? itemParts(cat, { w: it.w, d: it.d, h: it.h, color: it.color, color2: it.color2, open: it.open, flip: it.flip, noUpper: it.noUpper }) : []), [cat, it.w, it.d, it.h, it.color, it.color2, it.open, it.flip, it.noUpper]);
   const drag = useRef<{ off: THREE.Vector3 } | null>(null);

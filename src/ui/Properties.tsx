@@ -279,6 +279,11 @@ export function Properties() {
         <Num label="Altezza" value={w.height} onChange={(v) => st.updateWall(w.id, { height: Math.max(10, v) })} />
         <span className="muted small">Colore della parete</span>
         <ColorPicker value={w.color ?? '#f4f1ec'} colors={WALL_COLORS} onChange={(c) => st.updateWall(w.id, { color: c })} />
+        {(w.paintL || w.paintR) && (
+          <p className="muted small">
+            Tinte sulle due facce: <b>{w.paintL?.code ?? 'nessuna'}</b> e <b>{w.paintR?.code ?? 'nessuna'}</b>. Un colore scelto qui le sostituisce; per cambiarle usa 🎨 Prova i colori delle pareti dalla stanza.
+          </p>
+        )}
         <button onClick={() => st.setAllWallsColor(w.color ?? '#f4f1ec')} data-tip="Dà questo colore a tutti i muri della casa">
           Stesso colore a tutti i muri
         </button>
@@ -506,6 +511,9 @@ export function Properties() {
         ) : (
           <button onClick={() => st.set('focus', null)}>← Tutta la casa</button>
         )}
+        <button onClick={() => window.dispatchEvent(new CustomEvent('planner:paint', { detail: r.key }))} data-tip="Prova le tinte della mazzetta Sikkens 5051 su ogni parete di questa stanza">
+          🎨 Prova i colori delle pareti
+        </button>
         <RoomName key={r.key} autoFocus={!lab?.name} value={lab?.name ?? ''} onChange={(name) => st.setLabel(pos, name, lab?.id)} />
         <p>
           Superficie netta: <b>{(r.area / 10000).toFixed(2).replace('.', ',')} m²</b>

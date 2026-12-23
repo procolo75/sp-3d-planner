@@ -72,6 +72,8 @@ interface State {
   updateWall(id: ID, patch: Partial<Wall>): void;
   /** stesso colore a tutti i muri della casa */
   setAllWallsColor(color: string): void;
+  /** riporta nel progetto le tinte delle pareti provate nella simulazione colori */
+  applyPaints(from: Project): void;
   setWallLength(id: ID, L: number): void;
   deleteWall(id: ID): void;
   moveNode(id: ID, at: V, normalizeAfter?: boolean): void;
@@ -207,8 +209,16 @@ export const useStore = create<State>()(
           });
           return id;
         },
-        updateWall: (id, patch) => mutate((p) => p.walls[id] && (p.walls[id] = { ...p.walls[id], ...patch })),
-        setAllWallsColor: (color) => mutate((p) => Object.values(p.walls).forEach((w) => (p.walls[w.id] = { ...w, color }))),
+        // un colore scelto a mano prende il posto delle tinte della mazzetta
+        updateWall: (id, patch) => mutate((p) => p.walls[id] && (p.walls[id] = { ...p.walls[id], ...('color' in patch ? { paintL: undefined, paintR: undefined } : {}), ...patch })),
+        setAllWallsColor: (color) => mutate((p) => Object.values(p.walls).forEach((w) => (p.walls[w.id] = { ...w, color, paintL: undefined, paintR: undefined }))),
+        applyPaints: (from) =>
+          mutate((p) => {
+            for (const w of Object.values(p.walls)) {
+              const s = from.walls[w.id];
+              if (s) p.walls[w.id] = { ...w, paintL: s.paintL, paintR: s.paintR };
+            }
+          }),
         setWallLength: (id, L) =>
           mutate((p) => {
             if (!p.walls[id]) return;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { CatalogPanel } from './catalog/CatalogPanel';
 import { Editor2D } from './editor2d/Editor2D';
 import { listLibrary, loadSaved, startAutosave } from './model/persist';
@@ -15,19 +15,27 @@ import { FocusBar } from './ui/FocusBar';
 import { Side } from './ui/Side';
 import './App.css';
 
+// la simulazione colori (con la mazzetta) si carica solo quando si apre
+const PaintDialog = lazy(() => import('./ui/PaintDialog'));
+
 export default function App() {
   const view = useStore((s) => s.view);
   const [ready, setReady] = useState(false);
   const [wizard, setWizard] = useState(false);
   const [haExport, setHaExport] = useState(false);
+  /** simulazione colori: stanza da cui partire ('' = la prima), null = chiusa */
+  const [paint, setPaint] = useState<string | null>(null);
   useEffect(() => {
     const open = () => setWizard(true);
     const ha = () => setHaExport(true);
+    const colors = (e: Event) => setPaint(((e as CustomEvent).detail as string | null) ?? '');
+    window.addEventListener('planner:paint', colors);
     window.addEventListener('planner:wizard', open);
     window.addEventListener('planner:ha-export', ha);
     return () => {
       window.removeEventListener('planner:wizard', open);
       window.removeEventListener('planner:ha-export', ha);
+      window.removeEventListener('planner:paint', colors);
     };
   }, []);
   useEffect(() => {
@@ -70,6 +78,11 @@ export default function App() {
       <Tooltip />
       <Notice />
       {wizard && <Wizard onClose={() => setWizard(false)} />}
+      {paint !== null && (
+        <Suspense fallback={null}>
+          <PaintDialog startRoom={paint} onClose={() => setPaint(null)} />
+        </Suspense>
+      )}
       {haExport && <HaExportDialog onClose={() => setHaExport(false)} />}
     </div>
   );

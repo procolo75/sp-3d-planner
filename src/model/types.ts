@@ -7,6 +7,15 @@ export interface PNode {
   y: number;
 }
 
+/** tinta di una mazzetta di colori (es. Sikkens 5051) */
+export interface Paint {
+  /** mazzetta (vedi src/colors/decks.ts) */
+  deck: string;
+  code: string;
+  /** resa a schermo, #rrggbb */
+  hex: string;
+}
+
 export interface Wall {
   id: ID;
   a: ID;
@@ -14,6 +23,9 @@ export interface Wall {
   thickness: number;
   height: number;
   color?: string;
+  /** tinta delle due facce, se diversa da `color`: L = lato perp(a→b), R = l'altro */
+  paintL?: Paint;
+  paintR?: Paint;
 }
 
 /** sliding = ante scorrevoli (es. IKEA SKYTTA): occupano il vano senza ingombro di apertura */

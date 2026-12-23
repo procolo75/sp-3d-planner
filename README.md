@@ -29,6 +29,7 @@ Funziona tutto nel browser: **niente da installare, niente account, niente serve
 - [10. Salvare e aprire i progetti](#10-salvare-e-aprire-i-progetti)
 - [11. Telecamere e copertura](#11-telecamere-e-copertura)
 - [12. Mappa per Home Assistant](#12-mappa-per-home-assistant)
+- [13. Simulazione colori delle pareti](#13-simulazione-colori-delle-pareti)
 - [Scorciatoie da tastiera](#scorciatoie-da-tastiera)
 - [Domande frequenti](#domande-frequenti)
 - [Privacy](#privacy)
@@ -47,6 +48,7 @@ Funziona tutto nel browser: **niente da installare, niente account, niente serve
 - **Mobili**: mobili generici e oltre **150 articoli IKEA** comuni (PAX, KALLAX, BILLY, MALM, KIVIK, METOD, GODMORGON…), piatti doccia e vasche in tutte le misure comuni, più il **mobile su misura** per qualsiasi altra cosa. Si appoggiano da soli ai muri e mostrano la distanza dalle pareti.
 - **Una stanza alla volta**: pianta e 3D mostrano solo la stanza che stai arredando, da vicino.
 - **3D**: vista d'insieme, vista dall'alto, muri bassi, ombre e **passeggiata** in prima persona.
+- **Simulazione colori**: provi le tinte della mazzetta **Sikkens 5051 Color Concept** su ogni singola parete di una stanza.
 - **Telecamere**: metti le telecamere di sorveglianza, scegli angolo di visione e portata e vedi **le zone coperte** e quanta parte di ogni stanza è sorvegliata.
 - **Mappa per Home Assistant**: metti luci e sensori, collega porte, finestre e telecamere alle entità di Home Assistant e scarica la mappa interattiva per la card **[ha-floorplan](https://experiencelovelace.github.io/ha-floorplan/)** (3D dall'alto, isometrica, prospettica o pianta 2D), con le stanze che si illuminano quando accendi la luce.
 - **🔒 Blocca**: tocchi e selezioni senza spostare nulla per sbaglio (comodo col pennino o sul tablet).
@@ -294,6 +296,17 @@ Premi **✨ Crea mappa**: nelle viste 3D il programma fa un render della casa al
 
 Sulla mappa: toccando una stanza o il pallino giallo accendi e spegni la luce, i sensori mostrano il valore, porte e finestre aperte lampeggiano in rosso, le telecamere aprono le immagini. Gli id degli elementi SVG sono gli entity_id, quindi puoi anche ritoccare a mano SVG, CSS e YAML. Se un'entità ha un nome diverso, correggila nel planner e riesporta.
 
+## 13. Simulazione colori delle pareti
+
+Menu **Vista → 🎨 Simulazione colori pareti…**, oppure seleziona una stanza e premi **🎨 Prova i colori delle pareti**.
+
+1. Parte dal progetto aperto. Con **📂 Carica JSON…** provi un'altra casa: la mappa scritta da Claude o un progetto salvato (`.sp3d.json`).
+2. Scegli la **stanza**, poi clicca una **parete** nel 3D o nell'elenco. **Da fuori** toglie le pareti che coprono la vista, **Da dentro** ti mette in piedi nella stanza.
+3. Scegli la **tinta** dalla mazzetta, per famiglia di colore o cercando il codice (es. `E8.10`). Ogni parete ha la sua; **Stessa tinta in tutta la stanza** la dà a tutte.
+4. **Applica al progetto** porta le tinte nella casa (si vedono anche nel 3D). **💾 Salva JSON** scarica una copia con le tinte.
+
+Un muro tra due stanze ha una tinta per lato. Per ora c'è solo la mazzetta **Sikkens 5051 Color Concept** (2077 tinte, con i valori a schermo pubblicati su sikkens.it). I colori a schermo sono indicativi: prima di comprare confronta la mazzetta vera.
+
 ## Scorciatoie da tastiera
 
 | Tasti | Azione |
@@ -391,6 +404,7 @@ A ogni push su `main` il workflow [`.github/workflows/deploy.yml`](.github/workf
 | `src/editor2d/` | pianta (SVG), agganci, distanze dai muri |
 | `src/three/` | scena 3D: muri con i fori, aperture, mobili, inquadratura, passeggiata |
 | `src/catalog/` | catalogo mobili parametrico (generici e IKEA) |
+| `src/colors/` | mazzette di colori per le pareti (Sikkens 5051) |
 | `src/import/` | import della mappa JSON, istruzioni per Claude, lettura PDF |
 | `src/ha/` | mappa per Home Assistant: entità, render 3D, SVG/CSS/YAML per ha-floorplan, ZIP |
 | `src/ui/` | barra, pannelli, procedura *Nuovo progetto*, recenti |
@@ -398,6 +412,8 @@ A ogni push su `main` il workflow [`.github/workflows/deploy.yml`](.github/workf
 ## Note
 
 IKEA e i nomi dei prodotti IKEA sono marchi di Inter IKEA Systems B.V.: questo progetto non è affiliato né approvato da IKEA. I mobili sono rappresentazioni semplificate con le misure di ingombro.
+
+Sikkens e Color Concept sono marchi di AkzoNobel: questo progetto non è affiliato né approvato da AkzoNobel.
 
 ## Licenza
 

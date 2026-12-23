@@ -151,6 +151,13 @@ export function Toolbar() {
         { label: 'Pianta e 3D affiancati', checked: view === 'split', onClick: () => setView('split') },
         { label: 'Solo 3D', checked: view === '3d', onClick: () => setView('3d') },
         { sep: true },
+        {
+          label: 'Simulazione colori pareti…',
+          icon: '🎨',
+          onClick: fire('planner:paint'),
+          tip: 'Prova le tinte della mazzetta Sikkens 5051 su ogni singola parete di una stanza, anche da un file JSON',
+        },
+        { sep: true },
         { label: 'Quote delle stanze', icon: '📐', checked: showDims, onClick: () => st().set('showDims', !showDims) },
         {
           label: 'Zone viste dalle telecamere',
