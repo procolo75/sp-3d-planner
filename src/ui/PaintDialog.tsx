@@ -35,7 +35,7 @@ export default function PaintDialog({ startRoom, onClose }: { startRoom: string;
   const [roomKey, setRoomKey] = useState(startRoom);
   const [faceKey, setFaceKey] = useState<string | null>(null);
   const [furniture, setFurniture] = useState(true);
-  const [view, setView] = useState<PaintView>('outside');
+  const [view, setView] = useState<PaintView>('all');
   const [aim, setAim] = useState<{ key: string; n: number } | null>(null);
   const [error, setError] = useState('');
   const [leaving, setLeaving] = useState<'close' | File | null>(null);
@@ -242,6 +242,9 @@ export default function PaintDialog({ startRoom, onClose }: { startRoom: string;
             <section className="pt-view">
               <PaintScene project={draft} der={der} room={room} faces={faces} selected={faceKey} onPick={setFaceKey} furniture={furniture} view={view} aim={aim} />
               <div className="pt-ctl">
+                <button className={view === 'all' ? 'on' : ''} onClick={() => setView('all')}>
+                  Tutte le pareti
+                </button>
                 <button className={view === 'outside' ? 'on' : ''} onClick={() => setView('outside')}>
                   Da fuori
                 </button>

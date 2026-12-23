@@ -6,7 +6,7 @@ import { buildWallGeometry, splitWallFaces } from '../three/wallGeometry';
 import { derive } from './derived';
 import { add, mul, pointInPolygon } from './geom';
 import { draft, mergeCollinearAt, normalize, splitWall } from './ops';
-import { paintFaces, paintOf, roomFaces } from './paint';
+import { paintFaces, paintOf, roomFaces, viewPoint } from './paint';
 import type { Paint, Project } from './types';
 
 const RED: Paint = { deck: 'sikkens-5051', code: 'R', hex: '#aa0000' };
@@ -77,6 +77,16 @@ describe('tinte delle pareti', () => {
     const left = f.refs[0].side === 'L' ? 0 : 1;
     expect(xs(left).every((x) => x < 4)).toBe(true);
     expect(xs(1 - left).every((x) => x > 4)).toBe(true);
+  });
+
+  it('dal punto di vista dall’alto si vedono tutte le pareti, anche in una stanza a L', () => {
+    const front = (q: { x: number; y: number }, fs: ReturnType<typeof roomFaces>) => Math.min(...fs.map((f) => (q.x - f.a.x) * f.normal.x + (q.y - f.a.y) * f.normal.y));
+    const rect = roomAt(house(), 100, 150);
+    expect(viewPoint(rect.r.poly, rect.faces)).toEqual({ x: 200, y: 150 });
+    const pts: [number, number][] = [[0, 0], [600, 0], [600, 250], [300, 250], [300, 450], [0, 450]];
+    const elle = roomAt(mapToProject({ muri: pts.map((q, i) => ({ da: q, a: pts[(i + 1) % 6] })) }).project, 100, 100);
+    expect(elle.faces).toHaveLength(6);
+    expect(front(viewPoint(elle.r.poly, elle.faces), elle.faces)).toBeGreaterThan(80);
   });
 
   it('un muretto dentro la stanza si dipinge su entrambi i lati', () => {

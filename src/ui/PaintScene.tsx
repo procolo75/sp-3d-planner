@@ -1,4 +1,4 @@
-// 3D della simulazione colori: una stanza sola, con le pareti verso chi guarda che si aprono da sole.
+// 3D della simulazione colori: una stanza sola, con tutte le pareti sempre in vista.
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Line, OrbitControls } from '@react-three/drei';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Derived } from '../model/derived';
 import { add, labelPoint, mul, norm, pointInPolygon, sub, type Room, type V } from '../model/geom';
 import { degree } from '../model/ops';
-import type { RoomFace, WallSide } from '../model/paint';
+import { viewPoint, type RoomFace, type WallSide } from '../model/paint';
 import { closeAllDoors, pocketOpenings } from '../model/pocketDoors';
 import type { Project, Wall } from '../model/types';
 import { Item3D, Opening3D } from '../three/Scene3D';
@@ -14,7 +14,8 @@ import { buildFloorGeometry, buildWallGeometry, S } from '../three/wallGeometry'
 
 const PLAIN = '#f4f1ec';
 
-export type PaintView = 'outside' | 'inside';
+/** all = dall'alto, a scatola aperta: tutte le pareti insieme */
+export type PaintView = 'all' | 'outside' | 'inside';
 
 interface Props {
   project: Project;
@@ -46,13 +47,26 @@ export function PaintScene(props: Props) {
   );
 }
 
-/** gruppo visibile solo se la camera sta dal lato interno della parete */
-function Facing({ at, normal, children }: { at: V; normal: V | null; children: ReactNode }) {
-  const ref = useRef<THREE.Group>(null);
+/**
+ * Parete piena, oppure (guardando la stanza da fuori) trasparente se sta davanti a chi guarda: così le
+ * pareti si vedono sempre tutte. Con la camera dentro o sopra la stanza sono tutte piene.
+ */
+function SeeThrough({ at, normal, poly, ghost, children }: { at: V; normal: V | null; poly: V[]; ghost: ReactNode; children: ReactNode }) {
+  const solid = useRef<THREE.Group>(null);
+  const veil = useRef<THREE.Group>(null);
   useFrame(({ camera }) => {
-    if (ref.current) ref.current.visible = !normal || (camera.position.x / S - at.x) * normal.x + (camera.position.z / S - at.y) * normal.y > 0;
+    if (!solid.current || !veil.current) return;
+    const c = { x: camera.position.x / S, y: camera.position.z / S };
+    const behind = !!normal && (c.x - at.x) * normal.x + (c.y - at.y) * normal.y < 0 && !pointInPolygon(c, poly);
+    solid.current.visible = !behind;
+    veil.current.visible = behind;
   }, -1);
-  return <group ref={ref}>{children}</group>;
+  return (
+    <>
+      <group ref={solid}>{children}</group>
+      <group ref={veil}>{ghost}</group>
+    </>
+  );
 }
 
 const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
@@ -70,7 +84,7 @@ function RoomModel({ project: p0, der, room, faces, selected, onPick, furniture 
       if (!w || !c) return [];
       const geo = buildWallGeometry(p, w, c, ops.filter((o) => o.wallId === id), degree(p, w.a) === 1, degree(p, w.b) === 1);
       const own = faces.filter((f) => f.refs.some((r) => r.wallId === id));
-      return [{ id, geo, at: p.nodes[w.a] as V, normal: own.length === 1 && !own[0].inner ? own[0].normal : null }];
+      return [{ id, geo, at: p.nodes[w.a] as V, normal: own.length === 1 && !own[0].inner ? own[0].normal : null, side: own[0]?.refs.find((r) => r.wallId === id)?.side }];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.nodes, p0.openings, p0.items, room.key]);
@@ -96,7 +110,17 @@ function RoomModel({ project: p0, der, room, faces, selected, onPick, furniture 
         <meshLambertMaterial color={der.roomLabel.get(room.key)?.floorColor ?? '#d9c2a0'} side={THREE.DoubleSide} />
       </mesh>
       {shape.map((s) => (
-        <Facing key={s.id} at={s.at} normal={s.normal}>
+        <SeeThrough
+          key={s.id}
+          at={s.at}
+          normal={s.normal}
+          poly={room.poly}
+          ghost={
+            <mesh geometry={s.geo} renderOrder={1}>
+              <meshBasicMaterial color={colors(p.walls[s.id])[s.side === 'R' ? 1 : 0]} transparent opacity={0.22} side={THREE.DoubleSide} depthWrite={false} />
+            </mesh>
+          }
+        >
           <mesh geometry={s.geo} onClick={pick(s.id)}>
             {colors(p.walls[s.id]).map((c, i) => (
               <meshLambertMaterial key={i} attach={`material-${i}`} color={c} side={THREE.DoubleSide} />
@@ -107,7 +131,7 @@ function RoomModel({ project: p0, der, room, faces, selected, onPick, furniture 
             .map((o) => (
               <Opening3D key={o.id} p={p} o={o} cutaway={false} isSel={false} />
             ))}
-        </Facing>
+        </SeeThrough>
       ))}
       {furniture &&
         Object.values(p.items)
@@ -132,13 +156,11 @@ function Outline({ project, face }: { project: Project; face: RoomFace }) {
     return [[a, 2], [b, 2], [b, H], [a, H], [a, 2]].map(([q, y]) => [(q as V).x * S, (y as number) * S, (q as V).y * S] as [number, number, number]);
   }, [project, face]);
   return (
-    <Facing at={face.a} normal={face.normal}>
-      <Line points={pts} color="#2f7de1" lineWidth={3} />
-    </Facing>
+    <Line points={pts} color="#2f7de1" lineWidth={3} />
   );
 }
 
-/** inquadratura: dall'esterno (casa di bambola) o in piedi dentro la stanza */
+/** inquadratura: dall'alto con tutte le pareti, dall'esterno, o in piedi dentro la stanza */
 function Rig({ room, faces, project, view, aim }: Pick<Props, 'room' | 'faces' | 'project' | 'view' | 'aim'>) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update(): void } | null;
@@ -146,8 +168,13 @@ function Rig({ room, faces, project, view, aim }: Pick<Props, 'room' | 'faces' |
   const latest = useRef({ faces, project, aspect });
   latest.current = { faces, project, aspect };
 
+  /** la vista con tutte le pareti non si muove scegliendone una: è già visibile */
+  const placed = useRef('');
   useEffect(() => {
     if (!controls) return;
+    const spot = view + room.key;
+    if (view === 'all' && placed.current === spot) return;
+    placed.current = spot;
     const { faces, project, aspect } = latest.current;
     const face = faces.find((f) => f.key === aim?.key);
     if (view === 'inside') {
@@ -165,6 +192,21 @@ function Rig({ room, faces, project, view, aim }: Pick<Props, 'room' | 'faces' |
       const H = Math.max(250, ...faces.flatMap((f) => f.refs.map((r) => project.walls[r.wallId]?.height ?? 0))) * S;
       const box = new THREE.Box3(new THREE.Vector3(Math.min(...xs), 0, Math.min(...zs)), new THREE.Vector3(Math.max(...xs), H, Math.max(...zs)));
       const c = box.getCenter(new THREE.Vector3());
+      if (view === 'all') {
+        // vicino al bordo alto dei muri, con grandangolo: le facce interne si aprono verso l'esterno
+        const t = Math.tan((35 * Math.PI) / 180);
+        const eye = viewPoint(room.poly, faces);
+        const [ex, ez] = [eye.x * S, eye.y * S];
+        const halfX = Math.max(ex - box.min.x, box.max.x - ex) + 0.2;
+        const halfZ = Math.max(ez - box.min.z, box.max.z - ez) + 0.2;
+        const above = Math.max(halfX / (t * aspect), halfZ / t) * 1.08;
+        camera.fov = 70;
+        controls.target.set(ex, 0, ez);
+        camera.position.set(ex, H + above, ez + 0.01);
+        camera.updateProjectionMatrix();
+        controls.update();
+        return;
+      }
       const r = box.getSize(new THREE.Vector3()).length() / 2;
       // di fronte alla parete scelta, un po' di lato e dall'alto
       const az = face ? Math.atan2(face.normal.y, face.normal.x) + 0.35 : 1.1;
@@ -178,5 +220,5 @@ function Rig({ room, faces, project, view, aim }: Pick<Props, 'room' | 'faces' |
     camera.updateProjectionMatrix();
     controls.update();
   }, [camera, controls, room.key, room.poly, view, aim]);
-  return <OrbitControls makeDefault enablePan={view === 'outside'} enableZoom={view === 'outside'} rotateSpeed={view === 'inside' ? -0.5 : 1} maxPolarAngle={view === 'inside' ? Math.PI * 0.85 : Math.PI / 2 - 0.02} />;
+  return <OrbitControls makeDefault enablePan={view !== 'inside'} enableZoom={view !== 'inside'} rotateSpeed={view === 'inside' ? -0.5 : 1} maxPolarAngle={view === 'inside' ? Math.PI * 0.85 : Math.PI / 2 - 0.02} />;
 }

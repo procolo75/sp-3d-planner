@@ -42,6 +42,29 @@ export function paintFaces(p: Project, refs: FaceRef[], paint: Paint | undefined
   return { ...p, walls };
 }
 
+/**
+ * Punto (in pianta) sopra cui mettersi per vedere tutte le pareti dall'alto: il centro della stanza se sta
+ * davanti a tutte, altrimenti (stanze a L…) il punto più vicino al centro che ci riesce, o ci va più vicino.
+ */
+export function viewPoint(poly: V[], faces: RoomFace[]): V {
+  const xs = poly.map((q) => q.x);
+  const ys = poly.map((q) => q.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const c = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+  const walls = faces.filter((f) => !f.inner);
+  /** distanza dalla parete più sfavorevole (negativa = la si vede da dietro); oltre 1 m non conta più */
+  const front = (q: V) => Math.min(100, ...walls.map((f) => (q.x - f.a.x) * f.normal.x + (q.y - f.a.y) * f.normal.y));
+  const score = (q: V) => front(q) - Math.hypot(q.x - c.x, q.y - c.y) / 100;
+  let best = c;
+  const N = 24;
+  for (let i = 1; i < N; i++)
+    for (let j = 1; j < N; j++) {
+      const q = { x: x0 + ((x1 - x0) * i) / N, y: y0 + ((y1 - y0) * j) / N };
+      if (score(q) > score(best)) best = q;
+    }
+  return best;
+}
+
 /** pareti della stanza, nell'ordine in cui si incontrano, più le facce dei muretti che ci stanno dentro */
 export function roomFaces(p: Project, room: Room, rooms: Room[]): RoomFace[] {
   const opsOf = (ids: ID[]) => Object.values(p.openings).filter((o) => ids.includes(o.wallId)).map((o) => o.type);

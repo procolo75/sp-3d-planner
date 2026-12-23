@@ -301,7 +301,7 @@ Sulla mappa: toccando una stanza o il pallino giallo accendi e spegni la luce, i
 Menu **Vista → 🎨 Simulazione colori pareti…**, oppure seleziona una stanza e premi **🎨 Prova i colori delle pareti**.
 
 1. Parte dal progetto aperto. Con **📂 Carica JSON…** provi un'altra casa: la mappa scritta da Claude o un progetto salvato (`.sp3d.json`).
-2. Scegli la **stanza**, poi clicca una **parete** nel 3D o nell'elenco. **Da fuori** toglie le pareti che coprono la vista, **Da dentro** ti mette in piedi nella stanza.
+2. Scegli la **stanza**, poi clicca una **parete** nel 3D o nell'elenco. **Tutte le pareti** le mostra insieme dall'alto, **Da fuori** rende trasparenti quelle davanti, **Da dentro** ti mette in piedi nella stanza.
 3. Scegli la **tinta** dalla mazzetta, per famiglia di colore o cercando il codice (es. `E8.10`). Ogni parete ha la sua; **Stessa tinta in tutta la stanza** la dà a tutte.
 4. **Applica al progetto** porta le tinte nella casa (si vedono anche nel 3D). **💾 Salva JSON** scarica una copia con le tinte.
 
