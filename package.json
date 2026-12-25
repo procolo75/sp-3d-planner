@@ -10,8 +10,9 @@
     "preview": "vite preview",
     "postinstall": "node scripts/copy-pdfjs-assets.mjs",
     "predev": "node scripts/copy-pdfjs-assets.mjs",
-    "prebuild": "node scripts/copy-pdfjs-assets.mjs",
-    "test": "vitest run"
+    "prebuild": "node scripts/copy-pdfjs-assets.mjs && npm run build:card",
+    "test": "vitest run",
+    "build:card": "node scripts/build-card.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
