@@ -6,6 +6,7 @@ import '../ha3d/card';
 import type { Sp3dCard } from '../ha3d/card';
 import { DEFAULTS } from '../ha3d/config';
 import { fakeHome, type FakeHome } from '../ha3d/fakeHome';
+import { allowed, chooseFolder, savedFolder, supportsFolder, writeHouse } from '../ha3d/haFolder';
 import { derive } from '../model/derived';
 import { useStore } from '../model/store';
 import { notify } from './Notice';
@@ -53,6 +54,9 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   /** ultima azione fatta nell'anteprima */
   const [note, setNote] = useState('');
+  /** cartella sp-3d-card di Home Assistant, montata con Samba (undefined = la sto ancora cercando) */
+  const [folder, setFolder] = useState<Awaited<ReturnType<typeof savedFolder>> | undefined>(undefined);
+  useEffect(() => void savedFolder().then(setFolder), []);
   const host = useRef<HTMLDivElement>(null);
   const card = useRef<Sp3dCard | null>(null);
   const home = useRef<FakeHome | null>(null);
@@ -124,6 +128,32 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
     const f = houseFile(slugify(slug));
     save(f, houseJson(project), 'application/json');
     notify(`Scaricato «${f}»: copialo in /config/www/sp-3d-card/ al posto di quello vecchio e ricarica la pagina`);
+  };
+
+  /** scrive la casa in Home Assistant. `ask` = scegli di nuovo la cartella */
+  const updateHa = async (ask = false) => {
+    const f = houseFile(slugify(slug));
+    setBusy(true);
+    try {
+      let dir = ask ? null : folder;
+      if (!dir) {
+        dir = await chooseFolder();
+        if (dir) setFolder(dir);
+      }
+      if (dir) {
+        if (!(await allowed(dir))) throw new Error('il browser non ha il permesso di scrivere nella cartella. Riprova e scegli «Consenti»');
+        const { created } = await writeHouse(dir, f, houseJson(project));
+        notify(
+          created
+            ? `«${f}» copiato in Home Assistant, ma prima non c'era: controlla che nella card ci sia file: /local/sp-3d-card/${f}`
+            : `Home Assistant aggiornato («${f}»): ricarica la pagina della dashboard per vedere le modifiche`,
+          created,
+        );
+      }
+    } catch (e) {
+      notify('Non riesco ad aggiornare Home Assistant: ' + (e as Error).message, true);
+    }
+    setBusy(false);
   };
 
   const copyYaml = async () => {
@@ -231,6 +261,40 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                 📋 Copia YAML
               </button>
             </div>
+            <span className="muted small">Card già installata? Aggiorna la casa senza scaricarla</span>
+            {supportsFolder() ? (
+              <>
+                <div className="row">
+                  <button disabled={!nWalls || busy || folder === undefined} onClick={() => updateHa()} data-tip="Scrive il file della casa nella cartella di Home Assistant collegata al computer. La prima volta ti chiede la cartella">
+                    🔄 Aggiorna Home Assistant
+                  </button>
+                  {folder && (
+                    <button className="small" disabled={!nWalls || busy} onClick={() => updateHa(true)} data-tip="Scegli un'altra cartella di Home Assistant e aggiorna quella">
+                      📁 Cambia cartella
+                    </button>
+                  )}
+                </div>
+                <details className="ha-help" key={String(!!folder)} open={folder === null}>
+                  <summary>Come collegare la cartella di Home Assistant</summary>
+                  <ol>
+                    <li>
+                      In Home Assistant installa <b>Samba share</b> dal negozio dei componenti aggiuntivi (nelle versioni recenti «App»), in <i>Configurazione</i> scegli utente e password, salva e premi <i>Avvia</i>. Si fa una volta sola.
+                    </li>
+                    <li>
+                      Sul Mac: Finder → <i>Vai → Connessione al server</i> (⌘K), scrivi <code>smb://indirizzo-di-HA</code>, entra con l'utente di Samba e scegli <b>config</b>. Su Windows: in Esplora file scrivi <code>\\indirizzo-di-HA\config</code>.
+                    </li>
+                    <li>
+                      Premi <b>🔄 Aggiorna Home Assistant</b> e scegli la cartella <b>config → www → sp-3d-card</b> (sul Mac: ⌘⇧G e <code>/Volumes/config/www/sp-3d-card</code>), poi consenti la modifica.
+                    </li>
+                  </ol>
+                  <p>La cartella viene ricordata, ma dopo un riavvio del Mac «config» va ricollegata (punto 2).</p>
+                </details>
+              </>
+            ) : (
+              <p className="muted small" style={{ margin: 0 }}>
+                «Aggiorna Home Assistant» funziona solo con Chrome o Edge sul computer: qui usa «Scarica solo la casa».
+              </p>
+            )}
           </div>
           <div className="ha-preview">
             <div className="row ha-pages">

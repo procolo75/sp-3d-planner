@@ -1017,6 +1017,22 @@ button.link {
   background: #1c1f24;
 }
 
+/* istruzioni per collegare la cartella di Home Assistant */
+.ha-help {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ha-help summary {
+  cursor: pointer;
+}
+.ha-help ol {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.ha-help code {
+  overflow-wrap: anywhere;
+}
+
 /* anteprima della card 3D: la card riempie il riquadro */
 .ha-card3d {
   position: relative;
