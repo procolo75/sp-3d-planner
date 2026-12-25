@@ -1,10 +1,10 @@
-# SP 3D Card per Home Assistant (prova 0.3)
+# SP 3D Card per Home Assistant (prova 0.4)
 
 La casa di SP 3D Planner in 3D dentro Home Assistant: si gira, si zooma e si tocca. Legge direttamente il progetto salvato dal planner (`.sp3d.json`): entità, posizioni e azioni al tocco sono quelle già impostate lì.
 
 ## 1. Prova senza toccare Home Assistant
 
-**Nel planner**: menu **File → Card 3D per Home Assistant…**. A destra c'è la card vera con il progetto aperto e stati finti: trascina per girare la casa, tocca le stanze per accendere le luci, i simboli e le porte per provarli. Le azioni che in Home Assistant aprono una pagina o un link qui vengono solo descritte sotto l'anteprima. A sinistra scegli le opzioni (vedi [Opzioni](#opzioni)); **📌 Usa questa vista come iniziale** salva l'angolo e l'inclinazione che stai vedendo. Le opzioni restano nel browser, una serie per ogni **Nome casa**.
+**Nel planner**: menu **File → Card 3D per Home Assistant…**. A destra c'è la card vera con il progetto aperto e stati finti: trascina per girare la casa, tocca le stanze per accendere le luci, i simboli e le porte per provarli. Le azioni che in Home Assistant aprono una pagina o un link qui vengono solo descritte sotto l'anteprima. A sinistra scegli le opzioni (vedi [Opzioni](#opzioni)); **📌 Usa questa vista come iniziale** salva l'angolo e l'inclinazione che stai vedendo; sopra ci sono le viste pronte, otto lati (le frecce indicano dove guardi sulla pianta) e quattro inclinazioni. Le opzioni restano nel browser, una serie per ogni **Nome casa**.
 
 **Sul tablet o su un altro computer**: apri `prova.html` (sta sul sito in [`ha/prova.html`](https://procolo75.github.io/sp-3d-planner/ha/prova.html)), premi **Apri il mio progetto** e scegli il tuo file `.sp3d.json`. Le luci e i sensori sono finti. In basso a sinistra c'è il contatore dei fotogrammi: si aggiorna mentre giri la casa.
 
@@ -31,7 +31,7 @@ Sul Fire apri `http://<indirizzo-HA>:8123/local/sp-3d-card/prova.html`, meglio s
 
 ## 4. Aggiungi la card
 
-1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.3.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
+1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.4.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
 2. Crea una vista di tipo **Pannello (1 card)** in una dashboard di prova.
 3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Contiene solo le opzioni diverse da quelle predefinite, per esempio:
 
@@ -123,7 +123,7 @@ Il prompt gli chiede di scaricare la card se è vecchia, sistemare la risorsa, t
 | Tocca di nuovo la stanza, oppure tienila premuta dalla casa | accende o spegne tutte le sue luci |
 | Tocca un simbolo, una porta o una finestra collegata | l'azione scelta nel planner |
 | Tieni premuto un simbolo | info e storico |
-| Pulsante in alto a destra | muri bassi / alti |
+| Pulsanti in alto a destra | stile, ombre (☀, solo negli stili che le hanno), muri bassi / alti |
 
 ## Opzioni
 
@@ -147,6 +147,8 @@ Il prompt gli chiede di scaricare la card se è vecchia, sistemare la risorsa, t
 ## Stili
 
 Lo stile sta nella configurazione della card: dopo averlo scelto nel planner premi **📋 Copia YAML** e incollalo nella card, oppure scrivi a mano la riga `stile: realistico`.
+
+Stile e ombre si cambiano anche al volo con i pulsanti sulla card, senza perdere la vista. In Home Assistant la scelta resta **su quel dispositivo** (il tablet può usare Normale e il computer Realistico) finché non cambi `stile` o `ombre` nella configurazione: da quel momento vale quella. Nell'anteprima del planner, invece, i pulsanti cambiano le opzioni della finestra.
 
 | Stile | Com'è |
 |---|---|
