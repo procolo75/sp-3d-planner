@@ -1,4 +1,4 @@
-# SP 3D Card per Home Assistant (prova 0.4)
+# SP 3D Card per Home Assistant (prova 0.5)
 
 La casa di SP 3D Planner in 3D dentro Home Assistant: si gira, si zooma e si tocca. Legge direttamente il progetto salvato dal planner (`.sp3d.json`): entità, posizioni e azioni al tocco sono quelle già impostate lì.
 
@@ -11,7 +11,7 @@ La casa di SP 3D Planner in 3D dentro Home Assistant: si gira, si zooma e si toc
 ## 2. Copia i file in Home Assistant
 
 1. Nella finestra **Card 3D per Home Assistant…** scegli il nome della casa e premi **⬇ Scarica ZIP**.
-2. Apri lo ZIP: contiene la cartella `sp-3d-card` con `sp-3d-card.js` (la card), `<nome>.sp3d.json` (la casa, senza l'immagine della pianta), `<nome>.yaml` (la configurazione), `LEGGIMI.txt` e `PROMPT-OPENCODE.txt` (vedi [OpenCode](#con-opencode)). Negli esempi qui sotto il nome è `casa`.
+2. Apri lo ZIP: contiene la cartella `sp-3d-card` con `sp-3d-card.js` (la card), `<nome>.sp3d.json` (la casa con le opzioni scelte, senza l'immagine della pianta), `<nome>.yaml` (la configurazione), `LEGGIMI.txt` e `PROMPT-OPENCODE.txt` (vedi [OpenCode](#con-opencode)). Negli esempi qui sotto il nome è `casa`.
 3. Collega la condivisione `config` nel Finder, poi dal Terminale (con la cartella in Download):
 
 ```
@@ -31,36 +31,24 @@ Sul Fire apri `http://<indirizzo-HA>:8123/local/sp-3d-card/prova.html`, meglio s
 
 ## 4. Aggiungi la card
 
-1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.4.1` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
+1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.5.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
 2. Crea una vista di tipo **Pannello (1 card)** in una dashboard di prova.
-3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Contiene tutte le opzioni con i valori scelti, per esempio:
+3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Servono solo due righe:
 
 ```yaml
 type: custom:sp-3d-card
 file: /local/sp-3d-card/casa.sp3d.json
-stile: realistico
-ombre: true
-muri: bassi
-aspetto: chiara
-angolo: 90
-inclinazione: 70
-ritorno: 60
-risoluzione: 1.5
-mobili: true
-nomi: true
 ```
+
+Stile, muri, vista iniziale e le altre [opzioni](#opzioni) stanno nel file della casa: si scelgono nel planner. Nello YAML copiato le trovi elencate come commento. Se ne scrivi una nella dashboard vince quella, e il planner non la cambia più: serve solo per avere due dashboard diverse.
 
 ## 5. Aggiornare
 
-| Cosa è cambiato | Pulsante | Poi in Home Assistant |
-|---|---|---|
-| mobili, muri, colori, stanze, luci, sensori, porte, telecamere | **🏠 Aggiorna casa** | ricarica la pagina |
-| stile, ombre, muri bassi/alti, vista iniziale, sfondo e le altre [opzioni](#opzioni) | **📋 Copia YAML** | incollalo nella card al posto di quello vecchio |
-| è uscita una nuova versione della card | **🧩 Aggiorna card** | cambia `?v=…` nella risorsa e ricarica la pagina |
+Qualunque cosa cambi (casa, luci, sensori, opzioni, nuova versione della card) il pulsante è uno solo: **🔄 Aggiorna Home Assistant**. Poi ricarica la pagina della dashboard. Se è arrivata anche una card nuova, il planner ti mostra l'indirizzo da mettere nella risorsa.
 
-Se sono cambiate più cose, usa più pulsanti: sono indipendenti.
+> **Vieni da una card 0.4 o più vecchia?** Le opzioni erano scritte nella dashboard. Dopo il primo aggiornamento sostituisci una volta lo YAML della card con quello nuovo (**📋 Copia YAML**), altrimenti le righe vecchie continuano a vincere.
 
-### Con un clic: 🏠 Aggiorna casa e 🧩 Aggiorna card
+### Collegare la cartella
 
 Il planner scrive i file direttamente nella cartella di Home Assistant. Serve **Chrome o Edge sul computer**, la card già installata e la cartella `config` collegata con Samba.
 
@@ -82,11 +70,11 @@ Dopo un riavvio del Mac va ricollegata. Per farlo in automatico: *Impostazioni d
 **Su Windows**: in Esplora file scrivi `\\<indirizzo-HA>\config` nella barra dell'indirizzo ed entra con l'utente di Samba.
 
 **Aggiorna**
-1. Nella finestra **Card 3D per Home Assistant…** controlla che **Nome casa** sia quello usato nella card, poi premi **🏠 Aggiorna casa** (o **🧩 Aggiorna card**).
+1. Nella finestra **Card 3D per Home Assistant…** controlla che **Nome casa** sia quello usato nella card, poi premi **🔄 Aggiorna Home Assistant**.
 2. Solo la prima volta scegli la cartella `config → www → sp-3d-card` (sul Mac **⌘⇧G** e `/Volumes/config/www/sp-3d-card`) e consenti la modifica. Il planner la ricorda; ogni tanto il browser può richiedere il permesso.
-3. Dopo **🏠 Aggiorna casa** ricarica la pagina della dashboard. Dopo **🧩 Aggiorna card** apri *Impostazioni → Dashboard → ⋮ → Risorse*, tocca `sp-3d-card.js`, metti l'indirizzo che ti mostra il planner (**📋 Copia indirizzo**) e ricarica.
+3. Segui i passaggi che compaiono nel riquadro verde: di solito basta ricaricare la pagina della dashboard. Se è arrivata una card nuova, apri *Impostazioni → Dashboard → ⋮ → Risorse*, tocca `sp-3d-card.js` e metti l'indirizzo mostrato (**📋 Copia indirizzo**).
 
-Il planner rilegge il file dopo averlo scritto e ti avvisa se la copia non è riuscita. **Aggiorna casa** tocca solo `<nome>.sp3d.json`, **Aggiorna card** solo `sp-3d-card.js`: il resto rimane com'è.
+Il planner rilegge i file dopo averli scritti e ti avvisa se la copia non è riuscita. Tocca solo `<nome>.sp3d.json` e, se è più vecchia, `sp-3d-card.js`: il resto rimane com'è.
 
 | Messaggio | Cosa fare |
 |---|---|
@@ -96,19 +84,17 @@ Il planner rilegge il file dopo averlo scritto e ti avvisa se la copia non è ri
 
 ### Che versione ho?
 
-- **Nel planner**: accanto a **🧩 Aggiorna card** c'è scritto quale versione è installata e quale è disponibile. Se il browser non ha ancora il permesso di leggere la cartella, premi **🔍 Controlla versione**.
-- **Sulla card**: in fondo all'elenco 🎨 c'è la versione che sta usando *quel* dispositivo. Se è più vecchia di quella installata, il dispositivo sta usando la copia in cache: controlla `?v=…` nella risorsa e ricarica, o chiudi del tutto l'app.
+- **Nel planner**: sotto **🔄 Aggiorna Home Assistant** c'è scritto quale versione è installata e quale è disponibile. Se il browser non ha ancora il permesso di leggere la cartella, premi **🔍 Controlla versione installata**.
+- **Sulla card**: in fondo all'elenco 🎨 c'è la versione che sta usando *quel* dispositivo e, se ci sono, le opzioni fissate nella dashboard che coprono quelle del planner. Se è più vecchia di quella installata, il dispositivo sta usando la copia in cache: controlla `?v=…` nella risorsa e ricarica, o chiudi del tutto l'app.
 
 ### A mano
 
-Premi **⬇ Scarica solo la casa**, sostituisci il file e ricarica la pagina.
+Premi **⬇ Scarica solo la casa** (contiene anche le opzioni), sostituisci il file e ricarica la pagina.
 
 ```
 xattr -c ~/Downloads/casa.sp3d.json
 cp -X ~/Downloads/casa.sp3d.json /Volumes/config/www/sp-3d-card/
 ```
-
-**Hai cambiato le opzioni**: incolla di nuovo lo YAML nella card.
 
 **È uscita una nuova versione della card**: scarica lo ZIP, ricopia tutta la cartella e cambia `?v=…` nella risorsa, altrimenti Home Assistant continua a usare quella vecchia.
 
@@ -116,11 +102,11 @@ cp -X ~/Downloads/casa.sp3d.json /Volumes/config/www/sp-3d-card/
 
 Se su Home Assistant hai **OpenCode** (assistente AI), può fare lui l'installazione e gli aggiornamenti.
 
-1. Metti in Home Assistant il file della casa con **🏠 Aggiorna casa**. La prima volta, invece, copia la cartella dello ZIP: il pulsante funziona solo a card già installata.
-2. Nella finestra della card scegli stile e opzioni e premi **🤖 Copia prompt per OpenCode**. Lo stesso testo è nello ZIP, in `PROMPT-OPENCODE.txt`.
+1. Metti in Home Assistant il file della casa con **🔄 Aggiorna Home Assistant**. La prima volta, invece, copia la cartella dello ZIP: il pulsante funziona solo a card già installata.
+2. Nella finestra della card premi **🤖 Copia prompt per OpenCode**. Lo stesso testo è nello ZIP, in `PROMPT-OPENCODE.txt`.
 3. Incollalo in OpenCode e leggi cosa intende fare prima di confermare.
 
-Il prompt gli chiede di scaricare la card se è vecchia, sistemare la risorsa, togliere eventuali doppioni da `configuration.yaml` e scrivere nella dashboard le opzioni scelte. Gli chiede anche di fare copie di sicurezza e di non riavviare senza il tuo permesso. Resta un assistente AI: controlla quello che propone.
+Il prompt gli chiede di scaricare la card se è vecchia, sistemare la risorsa, togliere eventuali doppioni da `configuration.yaml` e lasciare nella dashboard solo le due righe che servono. Gli chiede anche di fare copie di sicurezza e di non riavviare senza il tuo permesso. Resta un assistente AI: controlla quello che propone.
 
 **Non trovi la card in Risorse?** Allora è registrata in `configuration.yaml`, sotto `frontend: extra_module_url:`. Funziona, ma per ogni nuova versione devi cambiare lì `?v=…` e riavviare Home Assistant. Conviene togliere quella riga e aggiungere la risorsa. Non tenerle tutte e due: la card verrebbe caricata due volte.
 
@@ -139,6 +125,8 @@ Il prompt gli chiede di scaricare la card se è vecchia, sistemare la risorsa, t
 | Pulsanti in alto a destra | stile, ombre (☀, solo negli stili che le hanno), muri bassi / alti |
 
 ## Opzioni
+
+Si scelgono nel planner e viaggiano nel file della casa. `altezza` e `fps` si scrivono solo nella dashboard.
 
 | Opzione | Valori | Se manca |
 |---|---|---|
@@ -159,9 +147,9 @@ Il prompt gli chiede di scaricare la card se è vecchia, sistemare la risorsa, t
 
 ## Stili
 
-Lo stile sta nella configurazione della card: dopo averlo scelto nel planner premi **📋 Copia YAML** e incollalo nella card, oppure scrivi a mano la riga `stile: realistico`.
+Lo stile si sceglie nel planner e arriva in Home Assistant con **🔄 Aggiorna Home Assistant**, insieme alle altre opzioni.
 
-Stile e ombre si cambiano anche al volo con i pulsanti sulla card, senza perdere la vista. In Home Assistant la scelta resta **su quel dispositivo** (il tablet può usare Normale e il computer Realistico) finché non cambi `stile` o `ombre` nella configurazione: da quel momento vale quella. Nell'anteprima del planner, invece, i pulsanti cambiano le opzioni della finestra.
+Stile e ombre si cambiano anche al volo con i pulsanti sulla card, senza perdere la vista. In Home Assistant la scelta resta **su quel dispositivo** (il tablet può usare Normale e il computer Realistico) finché non cambi stile o ombre nel planner e aggiorni: da quel momento vale la scelta nuova. Nell'anteprima del planner, invece, i pulsanti cambiano le opzioni della finestra.
 
 | Stile | Com'è |
 |---|---|
@@ -192,7 +180,7 @@ Codice in `src/ha3d/`:
 | `config.ts` | opzioni, valori predefiniti e versione |
 | `bundle.ts` | file dello ZIP (funzioni pure) |
 | `opencode.ts` | prompt per OpenCode |
-| `haFolder.ts` | «Aggiorna casa» e «Aggiorna card»: scrittura nella cartella collegata con Samba |
+| `haFolder.ts` | «Aggiorna Home Assistant»: scrittura nella cartella collegata con Samba |
 | `fakeHome.ts` | casa finta, usata da `demo.ts` (`prova.html`) e dall'anteprima nel planner (`src/ui/HaCardDialog.tsx`) |
 
 `npm run build:card` crea `public/ha/sp-3d-card.js` e `public/ha/prova.html`; parte da solo con `npm run dev` e `npm run build`. Con `npm run dev` già avviato, dopo una modifica alla card va rilanciato: l'anteprima si aggiorna subito, il file nello ZIP no.
