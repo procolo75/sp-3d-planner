@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Opening } from '../model/types';
 import { skyDirections } from './bake';
 import { buildHouse, Batch } from './house';
-import { isCardStyle, LOOKS, SURFACE, type CardStyle } from './looks';
+import { isCardStyle, LOOKS, rememberedLook, SURFACE, type CardStyle } from './looks';
 import { sampleProject } from './sample';
 import { lampState, openAmount, runTap, sensorText, type Hass } from './states';
 
@@ -124,6 +124,13 @@ describe('stili della card', () => {
       expect(v.length()).toBeCloseTo(1);
       expect(v.y).toBeGreaterThan(0.2);
     }
+  });
+  it('la scelta fatta sul dispositivo vale finché la configurazione non cambia', () => {
+    const base = { stile: 'normale', ombre: true } as const;
+    const saved = JSON.stringify({ stile: 'tramonto', ombre: false, base });
+    expect(rememberedLook(saved, base)).toEqual({ stile: 'tramonto', ombre: false });
+    expect(rememberedLook(saved, { ...base, stile: 'plastico' })).toBeUndefined();
+    for (const bad of [null, '{', '{}', '{"stile":"boh","ombre":true}']) expect(rememberedLook(bad, base)).toBeUndefined();
   });
   it('riconosce solo gli stili veri', () => {
     expect(isCardStyle('tramonto')).toBe(true);

@@ -6,7 +6,7 @@ import { pointInPolygon } from '../model/geom';
 import type { Project, TapAction } from '../model/types';
 import { CARD_VERSION, clampElevation, DEFAULTS, type CardConfig } from './config';
 import type { HouseRoom } from './house';
-import { isCardStyle, LOOKS, lookOf } from './looks';
+import { isCardStyle, LOOKS, lookOf, rememberedLook, type CardStyle, type LiveLook } from './looks';
 import { lampState, openAmount, runTap, sensorText, type Hass, type HassEntity } from './states';
 import { HouseView, type Marker } from './view';
 
@@ -14,6 +14,8 @@ const ICONS = {
   light: 'M12,2A7,7 0 0,0 5,9C5,11.38 6.19,13.47 8,14.74V17A1,1 0 0,0 9,18H15A1,1 0 0,0 16,17V14.74C17.81,13.47 19,11.38 19,9A7,7 0 0,0 12,2M9,21A1,1 0 0,0 10,22H14A1,1 0 0,0 15,21V20H9V21Z',
   camera: 'M17,10.5V7A1,1 0 0,0 16,6H4A1,1 0 0,0 3,7V17A1,1 0 0,0 4,18H16A1,1 0 0,0 17,17V13.5L21,17.5V6.5L17,10.5Z',
   home: 'M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z',
+  sun: 'M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M11,1H13V5H11V1M11,19H13V23H11V19M1,11H5V13H1V11M19,11H23V13H19V11Z',
+  style: 'M17.5,12A1.5,1.5 0 0,1 16,10.5A1.5,1.5 0 0,1 17.5,9A1.5,1.5 0 0,1 19,10.5A1.5,1.5 0 0,1 17.5,12M14.5,8A1.5,1.5 0 0,1 13,6.5A1.5,1.5 0 0,1 14.5,5A1.5,1.5 0 0,1 16,6.5A1.5,1.5 0 0,1 14.5,8M9.5,8A1.5,1.5 0 0,1 8,6.5A1.5,1.5 0 0,1 9.5,5A1.5,1.5 0 0,1 11,6.5A1.5,1.5 0 0,1 9.5,8M6.5,12A1.5,1.5 0 0,1 5,10.5A1.5,1.5 0 0,1 6.5,9A1.5,1.5 0 0,1 8,10.5A1.5,1.5 0 0,1 6.5,12M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A1.5,1.5 0 0,0 13.5,19.5C13.5,19.11 13.35,18.76 13.11,18.5C12.88,18.23 12.73,17.88 12.73,17.5A1.5,1.5 0 0,1 14.23,16H16A5,5 0 0,0 21,11C21,6.58 16.97,3 12,3Z',
   walls: 'M3,4H21V8H3V4M3,10H21V14H3V10M3,16H21V20H3V16Z',
 };
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -39,6 +41,11 @@ button{font:inherit;border:0;cursor:pointer;color:inherit;-webkit-tap-highlight-
 .bar svg{width:22px;height:22px;fill:currentColor}
 .bar [hidden]{display:none}
 .bar.r{left:auto;right:10px}
+.bar .on{background:#2563b8}
+.styles{position:absolute;right:10px;top:62px;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;background:rgba(25,28,34,.92);max-height:calc(100% - 72px);overflow:auto;box-sizing:border-box}
+.styles[hidden]{display:none}
+.styles button{min-height:44px;padding:0 16px;border-radius:9px;background:none;color:#fff;font-size:15px;text-align:left;flex:none}
+.styles .on{background:#2563b8}
 .fps{position:absolute;left:10px;bottom:10px;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.7);color:#7dff9b;font:13px/1.3 monospace;pointer-events:none}
 .msg{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--primary-text-color,#e6e8eb);font-size:16px;line-height:1.45;white-space:pre-line}
 .msg:empty{display:none}
@@ -84,6 +91,12 @@ export class Sp3dCard extends HTMLElement {
   private msg: HTMLDivElement;
   private back: HTMLButtonElement;
   private fps: HTMLDivElement;
+  private shadowBtn: HTMLButtonElement;
+  private menu: HTMLDivElement;
+  /** stile e ombre scelti dai pulsanti, al posto di quelli della configurazione */
+  private live?: LiveLook;
+  /** configurazione con cui è stata costruita la casa che si vede */
+  private built = '';
   /** ultimi stati visti: si aggiorna solo ciò che è cambiato */
   private seen = new Map<string, HassEntity | undefined>();
   private updaters = new Map<string, ((e: HassEntity | undefined) => void)[]>();
@@ -101,13 +114,30 @@ export class Sp3dCard extends HTMLElement {
     const sh = this.attachShadow({ mode: 'open' });
     sh.innerHTML = `<style>${CSS}</style><div class="root"><div class="view"></div><div class="msg"></div>
 <div class="bar"><button class="back" hidden></button></div>
-<div class="bar r"><button class="walls" aria-label="Muri bassi o alti">${svg(ICONS.walls)}</button></div>
+<div class="bar r"><button class="style" aria-label="Stile" title="Stile" aria-haspopup="true">${svg(ICONS.style)}</button><button class="shadow" aria-label="Ombre" title="Ombre">${svg(ICONS.sun)}</button><button class="walls" title="Muri bassi o alti" aria-label="Muri bassi o alti">${svg(ICONS.walls)}</button></div>
+<div class="styles" hidden></div>
 <div class="fps" hidden></div></div>`;
     this.rootEl = sh.querySelector('.root')!;
     this.msg = sh.querySelector('.msg')!;
     this.back = sh.querySelector('.back')!;
     this.fps = sh.querySelector('.fps')!;
     this.back.addEventListener('click', () => this.view?.goTo(null));
+    this.shadowBtn = sh.querySelector('.shadow')!;
+    this.shadowBtn.addEventListener('click', () => this.setLook({ ...this.look(), ombre: !this.look().ombre }));
+    this.menu = sh.querySelector('.styles')!;
+    for (const [k, l] of Object.entries(LOOKS)) {
+      const b = document.createElement('button');
+      b.textContent = l.name;
+      b.dataset.k = k;
+      b.addEventListener('click', () => {
+        this.menu.hidden = true;
+        this.setLook({ ...this.look(), stile: k as CardStyle });
+      });
+      this.menu.append(b);
+    }
+    sh.querySelector('.style')!.addEventListener('click', () => (this.menu.hidden = !this.menu.hidden));
+    // toccando la casa l'elenco si chiude
+    sh.querySelector('.view')!.addEventListener('pointerdown', () => (this.menu.hidden = true), true);
     sh.querySelector('.walls')!.addEventListener('click', () => this.view?.setLowWalls(!this.view.lowWalls));
   }
 
@@ -117,14 +147,14 @@ export class Sp3dCard extends HTMLElement {
     if (!c) throw new Error('Configurazione mancante');
     const old = this.config;
     this.config = { ...c };
-    const bg = c.sfondo ?? lookOf(c.stile).bg;
-    this.rootEl.style.setProperty('--sp3d-bg', bg ?? '');
-    if (!bg) this.rootEl.style.removeProperty('--sp3d-bg');
+    const same = (...k: (keyof CardConfig)[]) => k.every((x) => old[x] === c[x]);
+    // cambiando la configurazione vince quella; altrimenti si riprende la scelta fatta su questo dispositivo
+    if (!same('stile', 'ombre', 'file') || !this.live) this.live = this.remembered();
     this.fps.hidden = !c.fps;
     if (this.isConnected) {
       this.fit();
       if (c.file !== this.loadedFile) void this.load();
-      else if (JSON.stringify(old) !== JSON.stringify(this.config)) this.build();
+      else if (this.signature() !== this.built) this.build(same('angolo', 'inclinazione'), same('muri'));
     }
   }
 
@@ -241,21 +271,67 @@ export class Sp3dCard extends HTMLElement {
     this.msg.textContent = t;
   }
 
-  private build() {
+  // --- stile e ombre dai pulsanti ---
+
+  private base(): LiveLook {
+    return { stile: isCardStyle(this.config.stile) ? this.config.stile : DEFAULTS.stile, ombre: this.config.ombre !== false };
+  }
+  /** stile e ombre che si vedono */
+  look(): LiveLook {
+    return this.live ?? this.base();
+  }
+  private signature() {
+    return JSON.stringify({ ...this.config, ...this.look() });
+  }
+  private remembered() {
+    // solo in Home Assistant (con un file): nelle prove decide sempre la configurazione
+    if (!this.config.file) return undefined;
+    try {
+      return rememberedLook(localStorage.getItem('sp3d-card:' + this.config.file), this.base());
+    } catch {
+      return undefined;
+    }
+  }
+  private setLook(l: LiveLook) {
+    this.live = l;
+    if (this.config.file)
+      try {
+        localStorage.setItem('sp3d-card:' + this.config.file, JSON.stringify({ ...l, base: this.base() }));
+      } catch {
+        /* memoria non disponibile: vale fino alla prossima apertura */
+      }
+    this.build(true, true);
+    this.dispatchEvent(new CustomEvent<LiveLook>('sp3d-look', { detail: l }));
+  }
+
+  /** `keepView`: resta da dove si sta guardando; `keepWalls`: tiene i muri scelti con il pulsante */
+  private build(keepView = false, keepWalls = false) {
+    const pose = keepView ? this.view?.pose() : undefined;
+    const low = keepWalls ? this.view?.lowWalls : undefined;
     this.view?.dispose();
     this.view = undefined;
     const p = this.project;
     if (!p) return;
     const c = this.config;
+    const look = this.look();
+    this.built = this.signature();
+    const bg = c.sfondo ?? lookOf(look.stile).bg;
+    if (bg) this.rootEl.style.setProperty('--sp3d-bg', bg);
+    else this.rootEl.style.removeProperty('--sp3d-bg');
+    // il pulsante delle ombre c'è solo negli stili che le hanno
+    this.shadowBtn.hidden = !lookOf(look.stile).soft;
+    this.shadowBtn.classList.toggle('on', look.ombre);
+    this.shadowBtn.setAttribute('aria-pressed', String(look.ombre));
+    for (const b of this.menu.children) b.classList.toggle('on', (b as HTMLElement).dataset.k === look.stile);
     try {
       this.view = new HouseView(
         this.shadowRoot!.querySelector<HTMLElement>('.view')!,
         p,
         {
-          lowWalls: c.muri !== 'alti',
+          lowWalls: low ?? c.muri !== 'alti',
           items: c.mobili !== false,
-          style: isCardStyle(c.stile) ? c.stile : DEFAULTS.stile,
-          shadows: c.ombre !== false,
+          style: look.stile,
+          shadows: look.ombre,
           azimuth: Number(c.angolo ?? DEFAULTS.angolo),
           elevation: clampElevation(Number(c.inclinazione ?? DEFAULTS.inclinazione)),
           returnAfter: Number(c.ritorno ?? DEFAULTS.ritorno),
@@ -280,6 +356,7 @@ export class Sp3dCard extends HTMLElement {
     }
     this.say(Object.keys(p.walls).length ? '' : 'Il progetto non ha ancora muri.');
     this.back.hidden = true;
+    if (pose) this.view.setPose(pose);
     if (c.fps) this.view.onStats = (s) => (this.fps.textContent = `${s.fps.toFixed(0)} fps · ris. ${s.ratio.toFixed(2)} · ${(s.triangles / 1000).toFixed(1)}k triangoli · ${s.meshes} mesh`);
     if (c.fps) {
       const s = this.view.stats();

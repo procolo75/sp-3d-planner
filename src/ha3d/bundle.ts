@@ -116,6 +116,10 @@ tutto nella card al posto di quello che c'è. Quelle che mancano valgono come in
   sfondo: '#1c1f24'     colore tra apici; se manca è quello del tema
   fps: true             mostra i fotogrammi al secondo, per misurare la fluidità
 
+I pulsanti in alto a destra sulla card cambiano al volo stile, ombre (☀, se lo stile le ha)
+e altezza dei muri. Stile e ombre scelti così restano su quel dispositivo, finché non
+cambi «stile» o «ombre» nella configurazione della card.
+
 Se il tablet va a scatti: risoluzione 1, poi ombre: false, poi stile: normale.
 
 QUANDO CAMBI LA CASA (mobili, muri, entità)

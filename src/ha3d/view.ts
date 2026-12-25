@@ -50,6 +50,14 @@ export interface Marker {
   room?: string;
 }
 
+/** da dove si sta guardando: serve a non perdere la vista quando la casa si ricostruisce */
+export interface Pose {
+  position: THREE.Vector3;
+  target: THREE.Vector3;
+  room?: string;
+  moved: boolean;
+}
+
 const TAP_PX = 10;
 const HOLD_MS = 550;
 const FOV = 38;
@@ -378,6 +386,19 @@ export class HouseView {
   angles() {
     const d = this.camera.position.clone().sub(this.controls.target).normalize();
     return { azimuth: Math.round((Math.atan2(d.x, d.z) * 180) / Math.PI), elevation: Math.round((Math.asin(d.y) * 180) / Math.PI) };
+  }
+
+  pose(): Pose {
+    return { position: (this.fly?.p1 ?? this.camera.position).clone(), target: (this.fly?.c1 ?? this.controls.target).clone(), room: this.focus?.key, moved: this.userMoved };
+  }
+  setPose(p: Pose) {
+    if (!p.moved && p.room === undefined) return;
+    this.goTo(this.house.rooms.find((r) => r.key === p.room) ?? null, true);
+    this.camera.position.copy(p.position);
+    this.controls.target.copy(p.target);
+    this.controls.update();
+    this.userMoved = p.moved;
+    this.invalidate();
   }
 
   /** riparte il conto alla rovescia per tornare alla vista iniziale */

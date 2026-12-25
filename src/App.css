@@ -1017,6 +1017,23 @@ button.link {
   background: #1c1f24;
 }
 
+/* card 3D: viste pronte (rotazione e inclinazione) */
+.ha-presets {
+  display: flex;
+  gap: 3px;
+  width: 100%;
+}
+.ha-presets button {
+  flex: 1;
+  padding: 4px 2px;
+  white-space: nowrap;
+}
+.ha-presets button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 /* card 3D: quale pulsante usare in base a cosa è cambiato */
 .ha-when {
   font-size: 13px;

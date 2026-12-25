@@ -29,5 +29,22 @@ export const isCardStyle = (s: unknown): s is CardStyle => typeof s === 'string'
 /** stile da usare davvero: uno sconosciuto (scritto male nello YAML) vale «normale» */
 export const lookOf = (s: unknown): Look => LOOKS[isCardStyle(s) ? s : 'normale'];
 
+/** stile e ombre scelti dai pulsanti sulla card */
+export interface LiveLook {
+  stile: CardStyle;
+  ombre: boolean;
+}
+
+/** legge la scelta ricordata sul dispositivo: vale finché nella configurazione della card stile e ombre restano quelli di allora (`base`) */
+export function rememberedLook(text: string | null, base: LiveLook): LiveLook | undefined {
+  try {
+    const r = JSON.parse(text ?? 'null');
+    if (r && isCardStyle(r.stile) && typeof r.ombre === 'boolean' && r.base?.stile === base.stile && r.base?.ombre === base.ombre) return { stile: r.stile, ombre: r.ombre };
+  } catch {
+    /* rovinata: si ignora */
+  }
+  return undefined;
+}
+
 /** superfici disegnate dallo shader in «realistico»: il numero viaggia nell'opacità dei vertici, che sui solidi non serve */
 export const SURFACE = { none: 0, parquet: 1, tiles: 2, stone: 3, concrete: 4, wood: 5 } as const;

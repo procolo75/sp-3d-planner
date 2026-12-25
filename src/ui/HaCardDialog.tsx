@@ -6,7 +6,7 @@ import '../ha3d/card';
 import type { Sp3dCard } from '../ha3d/card';
 import { CARD_VERSION, DEFAULTS } from '../ha3d/config';
 import { fakeHome, type FakeHome } from '../ha3d/fakeHome';
-import { LOOKS, type CardStyle } from '../ha3d/looks';
+import { LOOKS, type CardStyle, type LiveLook } from '../ha3d/looks';
 import { openCodePrompt } from '../ha3d/opencode';
 import { allowed, chooseFolder, savedFolder, SCRIPT, supportsFolder, writeFile } from '../ha3d/haFolder';
 import { derive } from '../model/derived';
@@ -46,6 +46,24 @@ function save(name: string, data: BlobPart, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+/** da che lato della pianta si guarda: la freccia è la direzione dello sguardo */
+const SIDES: [string, number, string][] = [
+  ['↑', 0, 'dal basso della pianta'],
+  ['↖', 45, 'dall\'angolo in basso a destra'],
+  ['←', 90, 'da destra'],
+  ['↙', 135, 'dall\'angolo in alto a destra'],
+  ['↓', 180, 'dall\'alto della pianta'],
+  ['↘', -135, 'dall\'angolo in alto a sinistra'],
+  ['→', -90, 'da sinistra'],
+  ['↗', -45, 'dall\'angolo in basso a sinistra'],
+];
+const TILTS: [string, number][] = [
+  ['Bassa', 30],
+  ['Media', 52],
+  ['Alta', 70],
+  ['Dall\'alto', 88],
+];
 
 const preview = (o: CardOptions) => ({ ...o, altezza: '100%' });
 
@@ -95,6 +113,17 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
       card.current = home.current = null;
     };
   }, []);
+  // stile e ombre cambiati con i pulsanti sull'anteprima diventano le opzioni scelte
+  useEffect(() => {
+    const el = card.current;
+    const h = (e: Event) => {
+      const next = { ...opts, ...(e as CustomEvent<LiveLook>).detail };
+      setOpts(next);
+      saveOptions(slugify(slug), next);
+    };
+    el?.addEventListener('sp3d-look', h);
+    return () => el?.removeEventListener('sp3d-look', h);
+  }, [opts, slug]);
   useEffect(() => void home.current?.open(project), [project]);
   // ogni cambio ricostruisce la casa: si aspetta un attimo mentre si scrive un numero o si sceglie un colore
   useEffect(() => {
@@ -228,11 +257,10 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </select>
             </label>
-            {LOOKS[opts.stile].soft && (
-              <label className="check" data-tip="Ombre del sole e angoli ombreggiati. Si calcolano una volta all'apertura; senza, la card è più leggera">
-                <input type="checkbox" checked={opts.ombre} onChange={(e) => set({ ombre: e.target.checked })} /> Ombre
-              </label>
-            )}
+            <label className="check" data-tip="Ombre del sole e angoli ombreggiati, in Realistico, Tramonto e Plastico. Si calcolano una volta all'apertura; senza, la card è più leggera. Si possono cambiare anche con il pulsante ☀ sulla card">
+              <input type="checkbox" disabled={!LOOKS[opts.stile].soft} checked={!!LOOKS[opts.stile].soft && opts.ombre} onChange={(e) => set({ ombre: e.target.checked })} /> Ombre
+              {!LOOKS[opts.stile].soft && <span className="muted small">(non in questo stile)</span>}
+            </label>
             <label className="prop" data-tip="Bassi: si vede dentro le stanze. Sulla card un pulsante li cambia al volo">
               <span>Muri</span>
               <select value={opts.muri} onChange={(e) => set({ muri: e.target.value as CardOptions['muri'] })}>
@@ -276,6 +304,20 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
               <span className="muted small">
                 Vista iniziale: rotazione {opts.angolo}° · inclinazione {opts.inclinazione}°
               </span>
+              <div className="ha-presets" role="group" aria-label="Rotazione">
+                {SIDES.map(([a, deg, from]) => (
+                  <button key={deg} className={'small' + (opts.angolo === deg || (deg === 180 && opts.angolo === -180) ? ' on' : '')} aria-label={`Guarda ${from}`} data-tip={`Guarda ${from} (${deg}°)`} onClick={() => set({ angolo: deg })}>
+                    {a}
+                  </button>
+                ))}
+              </div>
+              <div className="ha-presets" role="group" aria-label="Inclinazione">
+                {TILTS.map(([name, deg]) => (
+                  <button key={deg} className={'small' + (opts.inclinazione === deg ? ' on' : '')} data-tip={`Inclinazione ${deg}°`} onClick={() => set({ inclinazione: deg })}>
+                    {name}
+                  </button>
+                ))}
+              </div>
               <button className="small" disabled={!nWalls} onClick={useView} data-tip="Gira la casa nell'anteprima, poi premi qui: la card partirà da questa vista">
                 📌 Usa questa vista come iniziale
               </button>
