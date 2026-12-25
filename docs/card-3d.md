@@ -31,7 +31,7 @@ Sul Fire apri `http://<indirizzo-HA>:8123/local/sp-3d-card/prova.html`, meglio s
 
 ## 4. Aggiungi la card
 
-1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.4.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
+1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.4.1` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
 2. Crea una vista di tipo **Pannello (1 card)** in una dashboard di prova.
 3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Contiene solo le opzioni diverse da quelle predefinite, per esempio:
 
@@ -85,6 +85,11 @@ Il planner rilegge il file dopo averlo scritto e ti avvisa se la copia non è ri
 | *la cartella di Home Assistant non è raggiungibile* | `config` non è collegata: ripeti «Collega la cartella al Mac» |
 | *non trovo sp-3d-card.js* | hai scelto un'altra cartella, oppure la card non è ancora installata (punto 2) |
 | *prima non c'era* | il nome della casa è diverso da quello nella card: correggi il nome o la riga `file:` |
+
+### Che versione ho?
+
+- **Nel planner**: accanto a **🧩 Aggiorna card** c'è scritto quale versione è installata e quale è disponibile. Se il browser non ha ancora il permesso di leggere la cartella, premi **🔍 Controlla versione**.
+- **Sulla card**: in fondo all'elenco 🎨 c'è la versione che sta usando *quel* dispositivo. Se è più vecchia di quella installata, il dispositivo sta usando la copia in cache: controlla `?v=…` nella risorsa e ricarica, o chiudi del tutto l'app.
 
 ### A mano
 
