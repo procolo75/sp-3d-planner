@@ -6,6 +6,7 @@ import '../ha3d/card';
 import type { Sp3dCard } from '../ha3d/card';
 import { DEFAULTS } from '../ha3d/config';
 import { fakeHome, type FakeHome } from '../ha3d/fakeHome';
+import { LOOKS, type CardStyle } from '../ha3d/looks';
 import { allowed, chooseFolder, savedFolder, supportsFolder, writeHouse } from '../ha3d/haFolder';
 import { derive } from '../model/derived';
 import { useStore } from '../model/store';
@@ -179,6 +180,21 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
         <div className="body ha-body">
           <div className="ha-opts">
             {!nWalls && <p className="warn">Disegna prima la casa: non ci sono muri.</p>}
+            <label className="prop" data-tip="Normale è il più leggero. Realistico e Tramonto hanno sole, ombre morbide, parquet e piastrelle. Plastico, Disegno e Blueprint sono come nella vista 3D">
+              <span>Stile</span>
+              <select value={opts.stile} onChange={(e) => set({ stile: e.target.value as CardStyle })}>
+                {Object.entries(LOOKS).map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {LOOKS[opts.stile].soft && (
+              <label className="check" data-tip="Ombre del sole e angoli ombreggiati. Si calcolano una volta all'apertura; senza, la card è più leggera">
+                <input type="checkbox" checked={opts.ombre} onChange={(e) => set({ ombre: e.target.checked })} /> Ombre
+              </label>
+            )}
             <label className="prop" data-tip="Bassi: si vede dentro le stanze. Sulla card un pulsante li cambia al volo">
               <span>Muri</span>
               <select value={opts.muri} onChange={(e) => set({ muri: e.target.value as CardOptions['muri'] })}>
@@ -214,7 +230,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </select>
             </label>
-            <label className="check" data-tip="Senza spunta la card usa lo sfondo del tema di Home Assistant">
+            <label className="check" data-tip="Senza spunta la card usa lo sfondo del tema di Home Assistant (bianco nel Disegno, blu nel Blueprint)">
               <input type="checkbox" checked={!!opts.sfondo} onChange={(e) => set({ sfondo: e.target.checked ? '#1c1f24' : undefined })} /> Colore di sfondo
               {opts.sfondo && <input type="color" aria-label="Colore di sfondo" value={opts.sfondo} onChange={(e) => set({ sfondo: e.target.value })} />}
             </label>

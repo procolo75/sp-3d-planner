@@ -9,6 +9,8 @@ import { degree } from '../model/ops';
 import { closeAllDoors, pocketOpenings } from '../model/pocketDoors';
 import type { Item, Light, Opening, Project } from '../model/types';
 import { buildFloorGeometry, buildWallGeometry, S } from '../three/wallGeometry';
+import { floorSurface, partSurface } from '../three/textures';
+import { lookOf, SURFACE, type CardStyle } from './looks';
 import { houseMaterial, lampUniforms, type LampUniforms } from './material';
 
 /** altezza dei muri tagliati (cm), come «Muri bassi» del planner */
@@ -20,6 +22,8 @@ export const OUTSIDE = '';
 const WALL = '#f4f1ec';
 const IDENTITY = new THREE.Matrix4();
 
+const edgeCache = new WeakMap<THREE.BufferGeometry, THREE.EdgesGeometry>();
+
 /** accumula geometrie colorate in un'unica mesh */
 export class Batch {
   private pos: number[] = [];
@@ -28,6 +32,13 @@ export class Batch {
   private idx: number[] = [];
   private static v = new THREE.Vector3();
   private static nm = new THREE.Matrix3();
+  /** contorni: coppie di punti (solo per gli stili che li disegnano) */
+  readonly lines: number[] = [];
+  private edges: boolean;
+
+  constructor(edges = false) {
+    this.edges = edges;
+  }
 
   get empty() {
     return !this.idx.length;
@@ -53,8 +64,21 @@ export class Batch {
       this.nrm.push(v.x, v.y, v.z);
       this.col.push(c[0], c[1], c[2], alpha);
     }
+    if (!range) this.outline(g, m);
     if (I) for (let i = 0; i < I.count; i++) this.idx.push(base + I.getX(i));
     else for (let i = 0; i < to - from; i++) this.idx.push(base + i);
+  }
+
+  /** aggiunge i contorni di una geometria */
+  outline(g: THREE.BufferGeometry, m: THREE.Matrix4) {
+    if (!this.edges) return;
+    let e = edgeCache.get(g);
+    if (!e) edgeCache.set(g, (e = new THREE.EdgesGeometry(g, 40)));
+    const P = e.getAttribute('position');
+    for (let i = 0; i < P.count; i++) {
+      Batch.v.fromBufferAttribute(P, i).applyMatrix4(m);
+      this.lines.push(Batch.v.x, Batch.v.y, Batch.v.z);
+    }
   }
 
   /** quadrilatero orizzontale sfumato (ombre di contatto): un'opacità per vertice */
@@ -75,6 +99,7 @@ export class Batch {
     for (const x of this.nrm) b.nrm.push(x);
     for (const x of this.col) b.col.push(x);
     for (const i of this.idx) b.idx.push(base + i);
+    for (const x of this.lines) b.lines.push(x);
   }
 
   geometry(): THREE.BufferGeometry {
@@ -136,7 +161,7 @@ interface Pair {
   solid: Batch;
   glass: Batch;
 }
-const pair = (): Pair => ({ solid: new Batch(), glass: new Batch() });
+const pair = (edges: boolean): Pair => ({ solid: new Batch(edges), glass: new Batch(edges) });
 
 export interface HouseRoom {
   key: string;
@@ -226,7 +251,12 @@ function wallShadow(b: Batch, inner: V[]) {
   }
 }
 
-export function buildHouse(source: Project, opts: { items?: boolean } = {}): House {
+export function buildHouse(source: Project, opts: { items?: boolean; style?: CardStyle; shadows?: boolean } = {}): House {
+  const look = lookOf(opts.style);
+  const soft = !!look.soft && opts.shadows !== false;
+  const edges = !!look.edge;
+  /** superficie da disegnare (solo «realistico»), scritta nell'opacità dei solidi */
+  const surf = (s: string | null) => (look.shade === 'realistico' && s && s in SURFACE ? SURFACE[s as keyof typeof SURFACE] / 255 : look.shade === 'realistico' ? 0 : 1);
   // tutte chiuse: quelle con un sensore le muove Home Assistant
   const p = closeAllDoors(source);
   const der = derive(p);
@@ -250,46 +280,62 @@ export function buildHouse(source: Project, opts: { items?: boolean } = {}): Hou
   for (const l of lights) roomAt(l)?.lights.push(l);
   const lampsOf = (key: string) => rooms.find((r) => r.key === key)?.lamps ?? outside;
 
+  const material = (lamps: LampUniforms, transparent: boolean) => houseMaterial(lamps, transparent, look, soft);
+  const edgeMat = new THREE.LineBasicMaterial({ color: new THREE.Color().setStyle(look.edge ?? '#000000', THREE.LinearSRGBColorSpace) });
+  disposables.push(edgeMat);
+  const addLines = (group: THREE.Object3D, batches: Iterable<Batch>) => {
+    const pos: number[] = [];
+    for (const b of batches) for (const x of b.lines) pos.push(x);
+    if (!pos.length) return;
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    group.add(new THREE.LineSegments(geo, edgeMat));
+    disposables.push(geo);
+  };
+
   const makeMeshes = (group: THREE.Group, solids: Map<string, Batch>, glass: Batch) => {
     for (const [key, b] of solids) {
       if (b.empty) continue;
       const geo = b.geometry();
-      const mat = houseMaterial(lampsOf(key), false);
+      const mat = material(lampsOf(key), false);
       const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData.solid = true;
       mesh.userData.room = key;
       group.add(mesh);
       disposables.push(geo, mat);
     }
     if (!glass.empty) {
       const geo = glass.geometry();
-      const mat = houseMaterial(outside, true);
+      const mat = material(outside, true);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.renderOrder = 2;
       group.add(mesh);
       disposables.push(geo, mat);
     }
+    addLines(group, [...solids.values(), glass]);
   };
   const bucket = (m: Map<string, Batch>, key: string) => {
     let b = m.get(key);
-    if (!b) m.set(key, (b = new Batch()));
+    if (!b) m.set(key, (b = new Batch(edges)));
     return b;
   };
 
   // --- pavimenti, ombre di contatto e mobili ---
   {
     const solids = new Map<string, Batch>();
-    const glass = new Batch();
+    const glass = new Batch(edges);
     const shadows = new Batch();
+    // ombre di contatto finte: non servono con quelle vere e stonano nei disegni
+    const fake = !soft && look.shade !== 'disegno' && look.shade !== 'blueprint';
     const outdoor = rooms.filter((r) => r.outdoor);
     for (const o of der.outlines) {
       if (outdoor.some((r) => pointInPolygon(r.center, o))) continue;
-      bucket(solids, OUTSIDE).add(buildFloorGeometry(o, -0.03), IDENTITY, '#cdbb9d');
+      bucket(solids, OUTSIDE).add(buildFloorGeometry(o, -0.03), IDENTITY, '#cdbb9d', surf('concrete'));
     }
     der.rooms.forEach((r, i) => {
       if (rooms[i].outdoor) return;
       const inside = der.outlines.filter((o) => o !== r.poly && o.every((q) => pointInPolygon(q, r.poly)));
-      bucket(solids, r.key).add(buildFloorGeometry(r.poly, 0.004, inside), IDENTITY, der.roomLabel.get(r.key)?.floorColor ?? '#d9c2a0');
-      wallShadow(shadows, r.inner);
+      bucket(solids, r.key).add(buildFloorGeometry(r.poly, 0.004, inside), IDENTITY, der.roomLabel.get(r.key)?.floorColor ?? '#d9c2a0', surf(floorSurface(der.roomLabel.get(r.key)?.name)));
+      if (fake) wallShadow(shadows, r.inner);
     });
     if (opts.items !== false)
       for (const it of Object.values(p.items)) {
@@ -299,9 +345,9 @@ export function buildHouse(source: Project, opts: { items?: boolean } = {}): Hou
         const solid = bucket(solids, roomAt(it)?.key ?? OUTSIDE);
         for (const pt of itemParts(cat, it)) {
           const glassy = pt.o !== undefined && pt.o < 1;
-          (glassy ? glass : solid).add(lightGeometry(pt), new THREE.Matrix4().multiplyMatrices(m, partMatrix(pt)), pt.c, pt.o ?? 1);
+          (glassy ? glass : solid).add(lightGeometry(pt), new THREE.Matrix4().multiplyMatrices(m, partMatrix(pt)), pt.c, glassy ? pt.o : surf(partSurface(pt.c, false, false)));
         }
-        if (!cat.pocket && it.z < 5 && it.h > 6) itemShadow(shadows, it);
+        if (fake && !cat.pocket && it.z < 5 && it.h > 6) itemShadow(shadows, it);
       }
     const g = new THREE.Group();
     makeMeshes(g, solids, glass);
@@ -321,7 +367,7 @@ export function buildHouse(source: Project, opts: { items?: boolean } = {}): Hou
     const group = new THREE.Group();
     const contacts = new Map<string, Contact>();
     const solids = new Map<string, Batch>();
-    const glass = new Batch();
+    const glass = new Batch(edges);
     const cut = (h: number) => (low ? Math.min(h, LOW_WALL) : h);
 
     const byWall = new Map<string, Opening[]>();
@@ -343,8 +389,9 @@ export function buildHouse(source: Project, opts: { items?: boolean } = {}): Hou
       const face = [roomAt(add(mid, mul(n, off))), roomAt(add(mid, mul(n, -off)))];
       geo.groups.forEach((g, i) => {
         const color = i === 0 ? (w.paintL?.hex ?? base) : i === 1 ? (w.paintR?.hex ?? base) : low ? shade(base, -0.16) : base;
-        bucket(solids, i < 2 ? (face[i]?.key ?? OUTSIDE) : OUTSIDE).add(geo, IDENTITY, color, 1, g);
+        bucket(solids, i < 2 ? (face[i]?.key ?? OUTSIDE) : OUTSIDE).add(geo, IDENTITY, color, surf(null), g);
       });
+      bucket(solids, OUTSIDE).outline(geo, IDENTITY);
       geo.dispose();
     }
     // pilastri: si abbassano con i muri
@@ -353,12 +400,12 @@ export function buildHouse(source: Project, opts: { items?: boolean } = {}): Hou
         const cat = CATALOG_BY_ID[it.catalogId];
         if (!cat?.structure) continue;
         const m = new THREE.Matrix4().makeRotationY(-it.rotation).setPosition(it.x * S, it.z * S, it.y * S);
-        for (const pt of itemParts(cat, { ...it, h: cut(it.h) })) bucket(solids, roomAt(it)?.key ?? OUTSIDE).add(lightGeometry(pt), new THREE.Matrix4().multiplyMatrices(m, partMatrix(pt)), pt.c);
+        for (const pt of itemParts(cat, { ...it, h: cut(it.h) })) bucket(solids, roomAt(it)?.key ?? OUTSIDE).add(lightGeometry(pt), new THREE.Matrix4().multiplyMatrices(m, partMatrix(pt)), pt.c, surf(null));
       }
 
     for (const o of Object.values(p.openings)) {
       // appena sopra il taglio dei muri: si riconoscono anche dall'alto e non sfarfallano con il bordo
-      const parts = openingParts(p, o, (h) => (low ? Math.min(h, LOW_WALL + 1.5) : h));
+      const parts = openingParts(p, o, (h) => (low ? Math.min(h, LOW_WALL + 1.5) : h), { edges, surf });
       if (!parts) continue;
       const w = p.walls[o.wallId];
       const A = p.nodes[w.a];
@@ -374,7 +421,7 @@ export function buildHouse(source: Project, opts: { items?: boolean } = {}): Hou
         for (const x of parts(M)) mergeInto(x.pair, bucket(solids, key), glass);
         continue;
       }
-      contacts.set(o.haEntity, makeContact(o, parts(IDENTITY), M, group, room?.lamps ?? outside, disposables, at(1) ? 1 : -1));
+      contacts.set(o.haEntity, makeContact(o, parts(IDENTITY), M, group, room?.lamps ?? outside, { disposables, material, addLines }, at(1) ? 1 : -1));
     }
     makeMeshes(group, solids, glass);
     group.updateMatrixWorld(true);
@@ -415,14 +462,14 @@ interface MovingPart {
 const WHITE = '#ffffff';
 
 /** pezzi di un'apertura in coordinate locali (x lungo il muro, z verso la faccia L, y in alto) */
-function openingParts(p: Project, o: Opening, cut: (h: number) => number): ((m: THREE.Matrix4) => MovingPart[]) | null {
+function openingParts(p: Project, o: Opening, cut: (h: number) => number, k: { edges: boolean; surf: (s: string | null) => number }): ((m: THREE.Matrix4) => MovingPart[]) | null {
   const w = p.walls[o.wallId];
   if (!w || o.type === 'arch') return null;
   const T = (m: THREE.Matrix4, x: number, y: number, z: number) => new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeTranslation(x * S, y * S, z * S));
   const baked = (m: THREE.Matrix4) => m !== IDENTITY;
   /** pezzo con il suo perno: se la mesh è fissa il perno finisce nella matrice */
   const piece = (m: THREE.Matrix4, x: number, y: number, z: number, fill: (pr: Pair, m: THREE.Matrix4) => void, move?: MovingPart['move']): MovingPart => {
-    const pr = pair();
+    const pr = pair(k.edges);
     fill(pr, baked(m) ? T(m, x, y, z) : IDENTITY);
     return { pair: pr, pivot: new THREE.Vector3(x * S, y * S, z * S), move };
   };
@@ -461,7 +508,7 @@ function openingParts(p: Project, o: Opening, cut: (h: number) => number): ((m: 
         0,
         side * Math.max(0, w.thickness / 2 - 2),
         (pr, mm) => {
-          addBox(pr.solid, mm, [(a * W) / 2, h / 2, 0], [W, h, 4], '#c8a27a');
+          addBox(pr.solid, mm, [(a * W) / 2, h / 2, 0], [W, h, 4], '#c8a27a', k.surf('wood'));
           if (h > 100) addBox(pr.solid, mm, [a * (W - 7), 100, 0], [12, 2, 10], '#c0c4c8');
         },
         (g, t) => (g.rotation.y = (-a * side * t * Math.PI) / 2),
@@ -536,11 +583,19 @@ function openingParts(p: Project, o: Opening, cut: (h: number) => number): ((m: 
   };
 }
 
-function makeContact(o: Opening, parts: MovingPart[], M: THREE.Matrix4, group: THREE.Group, lamps: LampUniforms, disposables: { dispose(): void }[], inside: number): Contact {
+interface ContactKit {
+  disposables: { dispose(): void }[];
+  material(lamps: LampUniforms, transparent: boolean): THREE.ShaderMaterial;
+  addLines(group: THREE.Object3D, batches: Iterable<Batch>): void;
+}
+
+function makeContact(o: Opening, parts: MovingPart[], M: THREE.Matrix4, group: THREE.Group, lamps: LampUniforms, kit: ContactKit, inside: number): Contact {
+  const { disposables, material, addLines } = kit;
   const holder = new THREE.Group();
+  holder.userData.moving = true;
   holder.applyMatrix4(M);
   group.add(holder);
-  const mats = [houseMaterial(lamps, false), houseMaterial(lamps, true)];
+  const mats = [material(lamps, false), material(lamps, true)];
   disposables.push(...mats);
   const objs = parts.map((pt) => {
     const g = new THREE.Group();
@@ -553,6 +608,7 @@ function makeContact(o: Opening, parts: MovingPart[], M: THREE.Matrix4, group: T
       if (i) mesh.renderOrder = 2;
       g.add(mesh);
     });
+    addLines(g, [pt.pair.solid, pt.pair.glass]);
     holder.add(g);
     return g;
   });

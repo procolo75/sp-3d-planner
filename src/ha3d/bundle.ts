@@ -2,6 +2,7 @@
 import { strToU8, zipSync } from 'fflate';
 import type { Project } from '../model/types';
 import { CARD_VERSION, clampElevation, DEFAULTS, type CardConfig } from './config';
+import { isCardStyle } from './looks';
 
 /** cartella dello ZIP e, dentro /config/www, di Home Assistant */
 export const CARD_DIR = 'sp-3d-card';
@@ -20,8 +21,10 @@ export function cleanOptions(raw: unknown): CardOptions {
     const x = r[k];
     return typeof x === 'number' && Number.isFinite(x) ? Math.max(min, Math.min(max, x)) : DEFAULTS[k];
   };
-  const b = (k: 'mobili' | 'nomi') => (typeof r[k] === 'boolean' ? (r[k] as boolean) : DEFAULTS[k]);
+  const b = (k: 'mobili' | 'nomi' | 'ombre') => (typeof r[k] === 'boolean' ? (r[k] as boolean) : DEFAULTS[k]);
   return {
+    stile: isCardStyle(r.stile) ? r.stile : DEFAULTS.stile,
+    ombre: b('ombre'),
     muri: r.muri === 'alti' ? 'alti' : 'bassi',
     aspetto: r.aspetto === 'giorno_notte' ? 'giorno_notte' : 'chiara',
     angolo: n('angolo', -180, 180),

@@ -5,6 +5,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { pointInPolygon } from '../model/geom';
 import type { Light, Project } from '../model/types';
 import { S } from '../three/wallGeometry';
+import { bakeLight, freeBaked, applyBaked, type Baked } from './bake';
+import { lookOf, type CardStyle } from './looks';
 import { buildHouse, LOW_WALL, type Contact, type House, type HouseRoom, type Shell } from './house';
 import { MAX_LAMPS, sceneUniforms, setSceneUniforms, type LampUniforms } from './material';
 
@@ -19,6 +21,9 @@ export interface LampState {
 export interface ViewOptions {
   lowWalls: boolean;
   items: boolean;
+  style: CardStyle;
+  /** ombre e angoli ombreggiati, negli stili che li hanno */
+  shadows: boolean;
   /** da che lato si guarda (gradi, come nell'export del planner) */
   azimuth: number;
   elevation: number;
@@ -90,6 +95,10 @@ export class HouseView {
   private camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
   private controls: OrbitControls;
   private uniforms = sceneUniforms();
+  /** direzione del sole, se lo stile ha le ombre */
+  private sun?: THREE.Vector3;
+  /** ombre già calcolate con i muri alti [0] e bassi [1] */
+  private baked: (Baked | undefined)[] = [];
   private shell!: Shell;
   private low = true;
   private raf = 0;
@@ -137,7 +146,9 @@ export class HouseView {
     host.append(this.el);
 
     setSceneUniforms(this.uniforms);
-    this.house = buildHouse(project, { items: opts.items });
+    const soft = opts.shadows ? lookOf(opts.style).soft : undefined;
+    if (soft) this.sun = new THREE.Vector3(...soft.sun).normalize();
+    this.house = buildHouse(project, { items: opts.items, style: opts.style, shadows: opts.shadows });
     this.scene.add(this.house.root);
     this.dayTween = new Tween(1, 900, (v) => (this.uniforms.uDay.value = v));
     for (const r of this.house.rooms) this.dimTweens.set(r.key, new Tween(1, 450, (v) => (r.lamps.uDim.value = v)));
@@ -154,7 +165,11 @@ export class HouseView {
     });
     this.bindTaps(canvas);
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-    canvas.addEventListener('webglcontextrestored', () => this.invalidate());
+    canvas.addEventListener('webglcontextrestored', () => {
+      // le ombre stavano nella memoria della scheda grafica: si rifanno
+      this.freeShadows();
+      this.invalidate();
+    });
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(this.el);
@@ -186,6 +201,7 @@ export class HouseView {
 
     this.measure(now, busy);
     this.setRatio(busy ? this.moveRatio : this.fullRatio);
+    this.bakeShadows();
     this.gl.render(this.scene, this.camera);
     this.placeMarkers();
     if (busy) this.invalidate();
@@ -195,6 +211,17 @@ export class HouseView {
       this.slow = 0;
     }
   };
+
+  /** ombre del sole e angoli: si calcolano solo la prima volta per ogni altezza dei muri */
+  private bakeShadows() {
+    if (!this.sun) return;
+    const b = (this.baked[+this.low] ??= bakeLight(this.gl, this.scene, this.house.bounds, this.sun, this.low));
+    applyBaked(this.uniforms, b);
+  }
+  private freeShadows() {
+    this.baked.forEach((b) => b && freeBaked(b));
+    this.baked = [];
+  }
 
   /** in movimento: se i fotogrammi tardano abbassa la risoluzione */
   private measure(now: number, busy: boolean) {
@@ -518,6 +545,7 @@ export class HouseView {
     this.ro.disconnect();
     this.controls.dispose();
     this.house.dispose();
+    this.freeShadows();
     this.gl.dispose();
     this.gl.forceContextLoss();
     this.el.remove();

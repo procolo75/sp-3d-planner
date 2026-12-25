@@ -1,7 +1,9 @@
 // Pagina di prova della card, senza Home Assistant: stati finti che si accendono e si spengono col tocco.
 import type { Project } from '../model/types';
 import { readProject, type Sp3dCard } from './card';
+import type { CardConfig } from './config';
 import { fakeHome } from './fakeHome';
+import { LOOKS, type CardStyle } from './looks';
 import { sampleProject } from './sample';
 
 const card = document.querySelector('sp-3d-card') as Sp3dCard;
@@ -14,8 +16,13 @@ function open(p: Project) {
   note(`${p.name}: ${ents.lights.length} luci, ${ents.sensors.length} sensori, ${ents.contacts.length} porte/finestre, ${ents.cameras.length} telecamere`);
 }
 
-card.setConfig({ fps: true, altezza: '100%', ritorno: 0, aspetto: 'giorno_notte' });
+const config: CardConfig = { fps: true, altezza: '100%', ritorno: 0, aspetto: 'giorno_notte' };
+card.setConfig(config);
 open(sampleProject());
+
+const style = document.getElementById('stile') as HTMLSelectElement;
+for (const [k, l] of Object.entries(LOOKS)) style.add(new Option(l.name, k));
+style.addEventListener('change', () => card.setConfig({ ...config, stile: style.value as CardStyle }));
 
 const btn = (id: string, f: () => void) => document.getElementById(id)!.addEventListener('click', f);
 btn('notte', home.night);

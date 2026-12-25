@@ -9,6 +9,7 @@ html,body{margin:0;height:100%;background:#1c1f24;color:#e6e8eb;font-family:Robo
 body{display:flex;flex-direction:column}
 nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px}
 nav button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:#343a44;color:#fff;font:500 15px Roboto,system-ui,sans-serif}
+nav select{min-height:44px;padding:0 10px;border:0;border-radius:10px;background:#343a44;color:#fff;font:500 15px Roboto,system-ui,sans-serif}
 nav button.p{background:#2563b8}
 #info{font-size:14px;color:#aeb6c1}
 main{flex:1;min-height:0;position:relative}
@@ -18,6 +19,7 @@ sp-3d-card{position:absolute;top:0;left:0;right:0;bottom:0;--sp3d-bg:#1c1f24}
 <body>
 <nav>
 <button id="apri" class="p">Apri il mio progetto</button><input id="file" type="file" accept=".json,application/json" hidden>
+<select id="stile" aria-label="Stile"></select>
 <button id="luci">Luci</button><button id="colori">Colori</button><button id="porte">Porte</button><button id="notte">Giorno/notte</button>
 <span id="info"></span>
 </nav>

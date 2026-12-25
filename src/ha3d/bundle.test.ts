@@ -18,6 +18,10 @@ describe('YAML della card 3D', () => {
     const y = cardYaml('casa', cleanOptions({ aspetto: 'giorno_notte', angolo: -120, inclinazione: 70, risoluzione: 0.75, nomi: false }));
     for (const l of ['aspetto: giorno_notte', 'angolo: -120', 'inclinazione: 70', 'risoluzione: 0.75', 'nomi: false']) expect(y.split('\n')).toContain(l);
   });
+  it('stile e ombre: scritti solo se diversi, uno stile sconosciuto torna normale', () => {
+    expect(cardYaml('casa', cleanOptions({ stile: 'realistico', ombre: false }))).toBe('type: custom:sp-3d-card\nfile: /local/sp-3d-card/casa.sp3d.json\nstile: realistico\nombre: false\n');
+    for (const stile of ['boh', 'toString', 3]) expect(cleanOptions({ stile })).toEqual(cleanOptions({}));
+  });
   it('lo sfondo sta tra apici, altrimenti # sarebbe un commento', () => {
     expect(cardYaml('casa', cleanOptions({ sfondo: '#1c1f24' }))).toContain("\nsfondo: '#1c1f24'\n");
   });

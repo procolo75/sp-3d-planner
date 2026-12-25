@@ -1,12 +1,18 @@
 // Opzioni della card 3D: valori predefiniti e versione, usati sia dalla card sia dall'export del planner.
 
+import type { CardStyle } from './looks';
+
 /** da aumentare a ogni modifica della card: finisce in ?v=… nella risorsa di Home Assistant, che altrimenti tiene la vecchia in cache */
-export const CARD_VERSION = '0.2.0';
+export const CARD_VERSION = '0.3.0';
 
 export interface CardConfig {
   type?: string;
   /** indirizzo del progetto, es. /local/sp-3d-card/casa.sp3d.json */
   file?: string;
+  /** aspetto dei materiali; normale (default) è il più leggero */
+  stile?: CardStyle;
+  /** ombre del sole e angoli ombreggiati negli stili che li hanno (realistico, tramonto, plastico) */
+  ombre?: boolean;
   /** bassi (default) = si vede dentro le stanze */
   muri?: 'bassi' | 'alti';
   /** chiara (default) = sempre giorno; giorno_notte = segue sun.sun */
@@ -31,6 +37,8 @@ export interface CardConfig {
 
 /** valori usati quando un'opzione manca */
 export const DEFAULTS = {
+  stile: 'normale',
+  ombre: true,
   muri: 'bassi',
   aspetto: 'chiara',
   angolo: 25,

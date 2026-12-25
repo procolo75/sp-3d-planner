@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { Opening } from '../model/types';
-import { buildHouse } from './house';
+import { skyDirections } from './bake';
+import { buildHouse, Batch } from './house';
+import { isCardStyle, LOOKS, SURFACE, type CardStyle } from './looks';
 import { sampleProject } from './sample';
 import { lampState, openAmount, runTap, sensorText, type Hass } from './states';
 
@@ -81,5 +83,50 @@ describe('casa 3D', () => {
         c.apply(0);
         expect(snap(), type).toEqual(closed);
       }
+  });
+});
+
+describe('stili della card', () => {
+  const p = sampleProject();
+  const count = (style?: CardStyle, shadows?: boolean) => {
+    const h = buildHouse(p, { style, shadows });
+    h.root.add(h.shell(true).group);
+    let meshes = 0;
+    let lines = 0;
+    h.root.traverse((x) => ((meshes += +!!(x as THREE.Mesh).isMesh), (lines += +!!(x as THREE.LineSegments).isLineSegments)));
+    return { meshes, lines };
+  };
+  it('restano leggeri: mai più mesh del normale, contorni in pochi oggetti', () => {
+    const base = count();
+    expect(base.lines).toBe(0);
+    for (const k of Object.keys(LOOKS) as CardStyle[]) {
+      const n = count(k);
+      expect(n.meshes, k).toBeLessThanOrEqual(base.meshes);
+      if (LOOKS[k].edge) expect(n.lines, k).toBeGreaterThan(0);
+      else expect(n.lines, k).toBe(0);
+      expect(n.lines, k).toBeLessThan(10);
+    }
+  });
+  it('senza ombre tornano quelle di contatto', () => {
+    expect(count('realistico', false).meshes).toBe(count('realistico').meshes + 1);
+  });
+  it('il numero della superficie sopravvive agli 8 bit del vertice', () => {
+    for (const n of Object.values(SURFACE)) {
+      const b = new Batch();
+      b.add(new THREE.BoxGeometry(1, 1, 1), new THREE.Matrix4(), '#ffffff', n / 255);
+      expect(b.geometry().getAttribute('color').array[3]).toBe(n);
+    }
+  });
+  it('le direzioni del cielo sommano esattamente a 1 (8 bit) e guardano in alto', () => {
+    const d = skyDirections();
+    expect(d.length * 5).toBe(255);
+    for (const v of d) {
+      expect(v.length()).toBeCloseTo(1);
+      expect(v.y).toBeGreaterThan(0.2);
+    }
+  });
+  it('riconosce solo gli stili veri', () => {
+    expect(isCardStyle('tramonto')).toBe(true);
+    for (const s of ['toString', '', undefined, 1]) expect(isCardStyle(s)).toBe(false);
   });
 });

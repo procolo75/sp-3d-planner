@@ -6,6 +6,7 @@ import { pointInPolygon } from '../model/geom';
 import type { Project, TapAction } from '../model/types';
 import { CARD_VERSION, clampElevation, DEFAULTS, type CardConfig } from './config';
 import type { HouseRoom } from './house';
+import { isCardStyle, LOOKS, lookOf } from './looks';
 import { lampState, openAmount, runTap, sensorText, type Hass, type HassEntity } from './states';
 import { HouseView, type Marker } from './view';
 
@@ -116,8 +117,9 @@ export class Sp3dCard extends HTMLElement {
     if (!c) throw new Error('Configurazione mancante');
     const old = this.config;
     this.config = { ...c };
-    this.rootEl.style.setProperty('--sp3d-bg', c.sfondo ?? '');
-    if (!c.sfondo) this.rootEl.style.removeProperty('--sp3d-bg');
+    const bg = c.sfondo ?? lookOf(c.stile).bg;
+    this.rootEl.style.setProperty('--sp3d-bg', bg ?? '');
+    if (!bg) this.rootEl.style.removeProperty('--sp3d-bg');
     this.fps.hidden = !c.fps;
     if (this.isConnected) {
       this.fit();
@@ -144,6 +146,8 @@ export class Sp3dCard extends HTMLElement {
     const select = (options: [string, string][]) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
     const labels: Record<string, string> = {
       file: 'File del progetto',
+      stile: 'Stile',
+      ombre: 'Ombre (realistico, tramonto, plastico)',
       muri: 'Muri',
       aspetto: 'Aspetto',
       angolo: 'Rotazione iniziale (gradi)',
@@ -158,6 +162,8 @@ export class Sp3dCard extends HTMLElement {
     return {
       schema: [
         { name: 'file', required: true, selector: { text: {} } },
+        { name: 'stile', selector: select(Object.entries(LOOKS).map(([k, l]) => [k, l.name])) },
+        { name: 'ombre', selector: { boolean: {} } },
         { name: 'muri', selector: select([['bassi', 'Bassi'], ['alti', 'Alti']]) },
         { name: 'aspetto', selector: select([['chiara', 'Sempre chiara'], ['giorno_notte', 'Giorno/notte']]) },
         { name: 'angolo', selector: { number: { min: -180, max: 180, step: 5 } } },
@@ -248,6 +254,8 @@ export class Sp3dCard extends HTMLElement {
         {
           lowWalls: c.muri !== 'alti',
           items: c.mobili !== false,
+          style: isCardStyle(c.stile) ? c.stile : DEFAULTS.stile,
+          shadows: c.ombre !== false,
           azimuth: Number(c.angolo ?? DEFAULTS.angolo),
           elevation: clampElevation(Number(c.inclinazione ?? DEFAULTS.inclinazione)),
           returnAfter: Number(c.ritorno ?? DEFAULTS.ritorno),
