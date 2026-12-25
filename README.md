@@ -29,6 +29,7 @@ Funziona tutto nel browser: **niente da installare, niente account, niente serve
 - [10. Salvare e aprire i progetti](#10-salvare-e-aprire-i-progetti)
 - [11. Telecamere e copertura](#11-telecamere-e-copertura)
 - [12. Mappa per Home Assistant](#12-mappa-per-home-assistant)
+- [Card 3D per Home Assistant](#card-3d-per-home-assistant)
 - [13. Simulazione colori delle pareti](#13-simulazione-colori-delle-pareti)
 - [Scorciatoie da tastiera](#scorciatoie-da-tastiera)
 - [Domande frequenti](#domande-frequenti)
@@ -51,6 +52,7 @@ Funziona tutto nel browser: **niente da installare, niente account, niente serve
 - **Simulazione colori**: provi le tinte della mazzetta **Sikkens 5051 Color Concept** su ogni singola parete di una stanza.
 - **Telecamere**: metti le telecamere di sorveglianza, scegli angolo di visione e portata e vedi **le zone coperte** e quanta parte di ogni stanza è sorvegliata.
 - **Mappa per Home Assistant**: metti luci e sensori, collega porte, finestre e telecamere alle entità di Home Assistant e scarica la mappa interattiva per la card **[ha-floorplan](https://experiencelovelace.github.io/ha-floorplan/)** (3D dall'alto, isometrica, prospettica o pianta 2D), con le stanze che si illuminano quando accendi la luce.
+- **Card 3D per Home Assistant**: la casa in 3D da girare e toccare nella dashboard, provata prima nel planner con stati finti.
 - **🔒 Blocca**: tocchi e selezioni senza spostare nulla per sbaglio (comodo col pennino o sul tablet).
 - **Salvataggio su PC** in un file, apertura da PC, progetti recenti e versioni precedenti automatiche.
 
@@ -296,6 +298,16 @@ Premi **✨ Crea mappa**: nelle viste 3D il programma fa un render della casa al
 
 Sulla mappa: toccando una stanza o il pallino giallo accendi e spegni la luce, i sensori mostrano il valore, porte e finestre aperte lampeggiano in rosso, le telecamere aprono le immagini. Gli id degli elementi SVG sono gli entity_id, quindi puoi anche ritoccare a mano SVG, CSS e YAML. Se un'entità ha un nome diverso, correggila nel planner e riesporta.
 
+## Card 3D per Home Assistant
+
+Invece di un'immagine, la casa in **3D da girare con le dita** dentro Home Assistant: si entra nelle stanze, si accendono le luci, si vedono sensori e porte aperte. Usa una card nostra (`sp-3d-card`), senza HACS e senza ha-floorplan; le entità si collegano come spiegato qui sopra e le due mappe possono stare insieme.
+
+1. Menu **File → Card 3D per Home Assistant…**: prova la card con la tua casa e stati finti, scegli muri, aspetto, mobili, nomi, sfondo e risoluzione. Gira la casa come ti piace e premi **📌 Usa questa vista come iniziale**.
+2. **⬇ Scarica ZIP** e copia la cartella `sp-3d-card` in `/config/www/`.
+3. Aggiungi la risorsa della card (tipo *Modulo JavaScript*) e incolla lo YAML in una card *Manuale*, in una vista *Pannello*.
+
+Quando cambi mobili o entità basta **⬇ Scarica solo la casa** e sostituire quel file. Guida completa: [`docs/card-3d.md`](docs/card-3d.md). La card è una prima versione, ancora da provare su un Home Assistant vero.
+
 ## 13. Simulazione colori delle pareti
 
 Menu **Vista → 🎨 Simulazione colori pareti…**, oppure seleziona una stanza e premi **🎨 Prova i colori delle pareti**.
@@ -407,6 +419,7 @@ A ogni push su `main` il workflow [`.github/workflows/deploy.yml`](.github/workf
 | `src/colors/` | mazzette di colori per le pareti (Sikkens 5051) |
 | `src/import/` | import della mappa JSON, istruzioni per Claude, lettura PDF |
 | `src/ha/` | mappa per Home Assistant: entità, render 3D, SVG/CSS/YAML per ha-floorplan, ZIP |
+| `src/ha3d/` | card 3D per Home Assistant (`sp-3d-card`): casa three.js senza React, file dello ZIP, pagina di prova |
 | `src/ui/` | barra, pannelli, procedura *Nuovo progetto*, recenti |
 
 ## Note

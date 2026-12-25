@@ -1,15 +1,17 @@
-# SP 3D Card per Home Assistant (prova 0.1)
+# SP 3D Card per Home Assistant (prova 0.2)
 
 La casa di SP 3D Planner in 3D dentro Home Assistant: si gira, si zooma e si tocca. Legge direttamente il progetto salvato dal planner (`.sp3d.json`): entità, posizioni e azioni al tocco sono quelle già impostate lì.
 
 ## 1. Prova senza toccare Home Assistant
 
-Apri `prova.html` con un doppio clic sul computer, premi **Apri il mio progetto** e scegli il tuo file `.sp3d.json`. Le luci e i sensori sono finti. In basso a sinistra c'è il contatore dei fotogrammi: si aggiorna mentre giri la casa.
+**Nel planner**: menu **File → Card 3D per Home Assistant…**. A destra c'è la card vera con il progetto aperto e stati finti: trascina per girare la casa, tocca le stanze per accendere le luci, i simboli e le porte per provarli. Le azioni che in Home Assistant aprono una pagina o un link qui vengono solo descritte sotto l'anteprima. A sinistra scegli le opzioni (vedi [Opzioni](#opzioni)); **📌 Usa questa vista come iniziale** salva l'angolo e l'inclinazione che stai vedendo. Le opzioni restano nel browser, una serie per ogni **Nome casa**.
+
+**Sul tablet o su un altro computer**: apri `prova.html` (sta sul sito in [`ha/prova.html`](https://procolo75.github.io/sp-3d-planner/ha/prova.html)), premi **Apri il mio progetto** e scegli il tuo file `.sp3d.json`. Le luci e i sensori sono finti. In basso a sinistra c'è il contatore dei fotogrammi: si aggiorna mentre giri la casa.
 
 ## 2. Copia i file in Home Assistant
 
-1. Nel planner salva il progetto su PC e chiamalo `casa.sp3d.json`.
-2. Mettilo nella cartella `sp-3d-card`, accanto a `sp-3d-card.js`.
+1. Nella finestra **Card 3D per Home Assistant…** scegli il nome della casa e premi **⬇ Scarica ZIP**.
+2. Apri lo ZIP: contiene la cartella `sp-3d-card` con `sp-3d-card.js` (la card), `<nome>.sp3d.json` (la casa, senza l'immagine della pianta), `<nome>.yaml` (la configurazione) e `LEGGIMI.txt`. Negli esempi qui sotto il nome è `casa`.
 3. Collega la condivisione `config` nel Finder, poi dal Terminale (con la cartella in Download):
 
 ```
@@ -23,23 +25,35 @@ La cartella `floorplan` che usi adesso non viene toccata.
 
 ## 3. Misura la fluidità sul Fire
 
+`prova.html` non è nello ZIP: scaricala dal sito (link al punto 1) e mettila nella stessa cartella `sp-3d-card`.
+
 Sul Fire apri `http://<indirizzo-HA>:8123/local/sp-3d-card/prova.html`, meglio se dentro SP HA Kiosk. Gira la casa per qualche secondo e leggi gli **fps**: sopra 30 è fluida, tra 20 e 30 è usabile.
 
 ## 4. Aggiungi la card
 
-1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=1`, tipo **Modulo JavaScript**.
+1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.2.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
 2. Crea una vista di tipo **Pannello (1 card)** in una dashboard di prova.
-3. **+ Aggiungi card → Manuale** e incolla:
+3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Contiene solo le opzioni diverse da quelle predefinite, per esempio:
 
 ```yaml
 type: custom:sp-3d-card
 file: /local/sp-3d-card/casa.sp3d.json
 aspetto: giorno_notte
-ritorno: 60
-fps: true
+ritorno: 120
 ```
 
-Quando aggiorni `sp-3d-card.js`, cambia `?v=1` in `?v=2` nella risorsa. Quando cambi la casa basta ricopiare `casa.sp3d.json` e ricaricare la pagina.
+## 5. Aggiornare
+
+**Hai cambiato mobili, muri o entità**: premi **⬇ Scarica solo la casa**, sostituisci il file e ricarica la pagina.
+
+```
+xattr -c ~/Downloads/casa.sp3d.json
+cp -X ~/Downloads/casa.sp3d.json /Volumes/config/www/sp-3d-card/
+```
+
+**Hai cambiato le opzioni**: incolla di nuovo lo YAML nella card.
+
+**È uscita una nuova versione della card**: ricopia tutta la cartella e cambia `?v=…` nella risorsa, altrimenti Home Assistant continua a usare quella vecchia.
 
 ## Gesti
 
@@ -76,4 +90,16 @@ Prova nell'ordine: `risoluzione: 1`, poi `risoluzione: 0.75`, poi `mobili: false
 
 ## Per sviluppatori
 
-Codice in `src/ha3d/`. `npm run build:card` crea `public/ha/sp-3d-card.js` e `public/ha/prova.html`.
+Codice in `src/ha3d/`:
+
+| File | Contenuto |
+|---|---|
+| `house.ts`, `material.ts`, `view.ts` | geometria, shader, camera e tocchi |
+| `states.ts`, `card.ts` | stati di Home Assistant ed elemento `<sp-3d-card>` |
+| `config.ts` | opzioni, valori predefiniti e versione |
+| `bundle.ts` | file dello ZIP (funzioni pure) |
+| `fakeHome.ts` | casa finta, usata da `demo.ts` (`prova.html`) e dall'anteprima nel planner (`src/ui/HaCardDialog.tsx`) |
+
+`npm run build:card` crea `public/ha/sp-3d-card.js` e `public/ha/prova.html`; parte da solo con `npm run dev` e `npm run build`. Con `npm run dev` già avviato, dopo una modifica alla card va rilanciato: l'anteprima si aggiorna subito, il file nello ZIP no.
+
+A ogni modifica della card aumenta `CARD_VERSION` in `config.ts`: finisce in `?v=…` nelle istruzioni. La card non deve includere React.
