@@ -4,37 +4,10 @@ import { resolveTap } from '../ha/tap';
 import { derive } from '../model/derived';
 import { pointInPolygon } from '../model/geom';
 import type { Project, TapAction } from '../model/types';
+import { CARD_VERSION, clampElevation, DEFAULTS, type CardConfig } from './config';
 import type { HouseRoom } from './house';
 import { lampState, openAmount, runTap, sensorText, type Hass, type HassEntity } from './states';
 import { HouseView, type Marker } from './view';
-
-export const CARD_VERSION = '0.1.0';
-
-export interface CardConfig {
-  type?: string;
-  /** indirizzo del progetto, es. /local/sp-3d-card/casa.sp3d.json */
-  file?: string;
-  /** bassi (default) = si vede dentro le stanze */
-  muri?: 'bassi' | 'alti';
-  /** chiara (default) = sempre giorno; giorno_notte = segue sun.sun */
-  aspetto?: 'chiara' | 'giorno_notte';
-  /** rotazione iniziale, gradi */
-  angolo?: number;
-  /** inclinazione iniziale, gradi sopra l'orizzonte */
-  inclinazione?: number;
-  mobili?: boolean;
-  /** nomi delle stanze */
-  nomi?: boolean;
-  /** secondi senza tocchi dopo i quali torna alla vista iniziale (0 = mai) */
-  ritorno?: number;
-  /** es. 600px, 100vh; se manca riempie lo spazio (vista Pannello) o usa 480px */
-  altezza?: string | number;
-  /** risoluzione massima: 1 = più veloce, 2 = più nitida */
-  risoluzione?: number;
-  sfondo?: string;
-  /** mostra fotogrammi al secondo e triangoli */
-  fps?: boolean;
-}
 
 const ICONS = {
   light: 'M12,2A7,7 0 0,0 5,9C5,11.38 6.19,13.47 8,14.74V17A1,1 0 0,0 9,18H15A1,1 0 0,0 16,17V14.74C17.81,13.47 19,11.38 19,9A7,7 0 0,0 12,2M9,21A1,1 0 0,0 10,22H14A1,1 0 0,0 15,21V20H9V21Z',
@@ -119,6 +92,8 @@ export class Sp3dCard extends HTMLElement {
   /** Home Assistant lo imposta nella vista Pannello */
   isPanel?: boolean;
   layout?: string;
+  /** prova senza Home Assistant: riceve le azioni che aprirebbero un'altra pagina, al posto di aprirla */
+  onLeave?: (t: TapAction) => void;
 
   constructor() {
     super();
@@ -221,6 +196,12 @@ export class Sp3dCard extends HTMLElement {
     if (this.isConnected) this.build();
   }
 
+  /** rotazione e inclinazione attuali, da usare come `angolo` e `inclinazione` (undefined = casa non ancora mostrata) */
+  angles(): { angolo: number; inclinazione: number } | undefined {
+    const a = this.view?.angles();
+    return a && { angolo: a.azimuth, inclinazione: clampElevation(a.elevation) };
+  }
+
   private fit = () => {
     const a = this.config.altezza;
     let h: string;
@@ -267,10 +248,10 @@ export class Sp3dCard extends HTMLElement {
         {
           lowWalls: c.muri !== 'alti',
           items: c.mobili !== false,
-          azimuth: Number(c.angolo ?? 25),
-          elevation: Math.max(10, Math.min(88, Number(c.inclinazione ?? 52))),
-          returnAfter: Number(c.ritorno ?? 60),
-          maxRatio: Math.max(0.5, Math.min(3, Number(c.risoluzione ?? 1.5))),
+          azimuth: Number(c.angolo ?? DEFAULTS.angolo),
+          elevation: clampElevation(Number(c.inclinazione ?? DEFAULTS.inclinazione)),
+          returnAfter: Number(c.ritorno ?? DEFAULTS.ritorno),
+          maxRatio: Math.max(0.5, Math.min(3, Number(c.risoluzione ?? DEFAULTS.risoluzione))),
         },
         {
           onRoomTap: (r) => (this.view!.focus?.key === r.key ? this.toggleRoom(r) : this.view!.goTo(r)),
@@ -381,6 +362,7 @@ export class Sp3dCard extends HTMLElement {
   }
 
   private tap(t: TapAction, id: string) {
+    if (this.onLeave && (t.action === 'navigate' || t.action === 'url')) return this.onLeave(t);
     if (this._hass) runTap(t, id, this._hass, this);
   }
 

@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "postinstall": "node scripts/copy-pdfjs-assets.mjs",
-    "predev": "node scripts/copy-pdfjs-assets.mjs",
+    "predev": "node scripts/copy-pdfjs-assets.mjs && npm run build:card",
     "prebuild": "node scripts/copy-pdfjs-assets.mjs && npm run build:card",
     "test": "vitest run",
     "build:card": "node scripts/build-card.mjs"
