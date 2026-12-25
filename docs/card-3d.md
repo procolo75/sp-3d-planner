@@ -4,7 +4,7 @@ La casa di SP 3D Planner in 3D dentro Home Assistant: si gira, si zooma e si toc
 
 ## 1. Prova senza toccare Home Assistant
 
-**Nel planner**: menu **File → Card 3D per Home Assistant…**. A destra c'è la card vera con il progetto aperto e stati finti: trascina per girare la casa, tocca le stanze per accendere le luci, i simboli e le porte per provarli. Le azioni che in Home Assistant aprono una pagina o un link qui vengono solo descritte sotto l'anteprima. A sinistra scegli le opzioni (vedi [Opzioni](#opzioni)); **📌 Usa questa vista come iniziale** salva l'angolo e l'inclinazione che stai vedendo; sopra ci sono le viste pronte, otto lati (le frecce indicano dove guardi sulla pianta) e quattro inclinazioni. Le opzioni restano nel browser, una serie per ogni **Nome casa**.
+**Nel planner**: menu **File → Card 3D per Home Assistant…**. A destra c'è la card vera con il progetto aperto e stati finti: trascina per girare la casa, tocca le stanze per accendere le luci, i simboli e le porte per provarli. Le azioni che in Home Assistant aprono una pagina o un link qui vengono solo descritte sotto l'anteprima. A sinistra scegli le opzioni (vedi [Opzioni](#opzioni)); **📌 Usa questa vista come iniziale** salva l'angolo e l'inclinazione che stai vedendo (se giri la casa e poi aggiorni Home Assistant viene usata comunque quella vista; lo zoom non si salva, la casa è sempre inquadrata intera); sopra ci sono le viste pronte, otto lati (le frecce indicano dove guardi sulla pianta) e quattro inclinazioni. Le opzioni restano nel browser, una serie per ogni **Nome casa**.
 
 **Sul tablet o su un altro computer**: apri `prova.html` (sta sul sito in [`ha/prova.html`](https://procolo75.github.io/sp-3d-planner/ha/prova.html)), premi **Apri il mio progetto** e scegli il tuo file `.sp3d.json`. Le luci e i sensori sono finti. In basso a sinistra c'è il contatore dei fotogrammi: si aggiorna mentre giri la casa.
 
@@ -46,7 +46,7 @@ Stile, muri, vista iniziale e le altre [opzioni](#opzioni) stanno nel file della
 
 Qualunque cosa cambi (casa, luci, sensori, opzioni, nuova versione della card) il pulsante è uno solo: **🔄 Aggiorna Home Assistant**. Poi ricarica la pagina della dashboard. Se è arrivata anche una card nuova, il planner ti mostra l'indirizzo da mettere nella risorsa.
 
-> **Vieni da una card 0.4 o più vecchia?** Le opzioni erano scritte nella dashboard. Dopo il primo aggiornamento sostituisci una volta lo YAML della card con quello nuovo (**📋 Copia YAML**), altrimenti le righe vecchie continuano a vincere.
+> **Vieni da una card 0.4 o più vecchia?** Le opzioni erano scritte nella dashboard. Dopo il primo aggiornamento sostituisci una volta lo YAML della **card** (non della dashboard: la vista deve restare di tipo Pannello) con quello nuovo (**📋 Copia YAML**), altrimenti le righe vecchie continuano a vincere.
 
 ### Collegare la cartella
 
@@ -81,6 +81,10 @@ Il planner rilegge i file dopo averli scritti e ti avvisa se la copia non è riu
 | *la cartella di Home Assistant non è raggiungibile* | `config` non è collegata: ripeti «Collega la cartella al Mac» |
 | *non trovo sp-3d-card.js* | hai scelto un'altra cartella, oppure la card non è ancora installata (punto 2) |
 | *prima non c'era* | il nome della casa è diverso da quello nella card: correggi il nome o la riga `file:` |
+
+### La casa si vede piccola
+
+La vista non è di tipo **Pannello** e la card sta in una colonna stretta. In Home Assistant: ✏️ → matita accanto al nome della vista → *Tipo di vista*: **Pannello (1 card)** → Salva.
 
 ### Che versione ho?
 

@@ -73,6 +73,8 @@ interface Done {
   created: boolean;
   /** copiata una card nuova: va cambiato l'indirizzo della risorsa */
   card: boolean;
+  /** vista iniziale inviata */
+  view: string;
   /** si arriva da una card che teneva le opzioni nella dashboard */
   oldYaml: boolean;
 }
@@ -113,7 +115,10 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
   const ents = useMemo(() => collectEntities(project, derive(project)), [project]);
   const nWalls = Object.keys(project.walls).length;
 
+  /** la casa è stata girata a mano dopo l'ultima scelta della vista */
+  const turned = useRef(false);
   const set = (patch: Partial<CardOptions>) => {
+    if ('angolo' in patch) turned.current = false;
     const next = { ...opts, ...patch };
     setOpts(next);
     saveOptions(slugify(slug), next);
@@ -163,6 +168,14 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', k);
   }, [busy, onClose]);
 
+  /** opzioni da inviare: se la casa è stata girata a mano vale la vista che si ha davanti */
+  const current = (): CardOptions => {
+    const a = turned.current ? card.current?.angles() : undefined;
+    if (!a) return opts;
+    set(a);
+    return { ...opts, ...a };
+  };
+
   const useView = () => {
     const a = card.current?.angles();
     if (!a) return;
@@ -172,9 +185,10 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
 
   const downloadZip = async () => {
     const s = slugify(slug);
+    const o = current();
     setBusy(true);
     try {
-      const zip = zipCard(cardBundle(project, s, opts, await fetchCard(), ents.warnings));
+      const zip = zipCard(cardBundle(project, s, o, await fetchCard(), ents.warnings));
       save(`sp-3d-card-${s}.zip`, zip as Uint8Array<ArrayBuffer>, 'application/zip');
       notify(`Scaricato «sp-3d-card-${s}.zip»: dentro c'è LEGGIMI.txt con i passaggi per Home Assistant`);
     } catch (e) {
@@ -185,7 +199,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
 
   const downloadHouse = () => {
     const f = houseFile(slugify(slug));
-    save(f, houseJson(project, opts), 'application/json');
+    save(f, houseJson(project, current()), 'application/json');
     notify(`Scaricato «${f}» (casa e opzioni): copialo in /config/www/sp-3d-card/ al posto di quello vecchio e ricarica la pagina`);
   };
 
@@ -213,16 +227,17 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
   const updateAll = () =>
     inHa(async () => {
       setDone(null);
+      const o = current();
       const dir = await openFolder();
       if (!dir) return;
       const script = await fetchCard();
       const before = cardVersion(await readCard(dir)) ?? null;
-      const house = await writeFile(dir, houseFile(slugify(slug)), houseJson(project, opts));
+      const house = await writeFile(dir, houseFile(slugify(slug)), houseJson(project, o));
       // una card più nuova di questo planner (pagina rimasta aperta) non si sostituisce
       const newer = !!before && compareVersions(before, CARD_VERSION) > 0;
       const card = !newer && !(await writeFile(dir, SCRIPT, script)).same;
       setInstalled(newer ? before : CARD_VERSION);
-      setDone({ house: !house.same, created: house.created, card, oldYaml: card && (!before || compareVersions(before, OPTIONS_IN_FILE) < 0) });
+      setDone({ house: !house.same, created: house.created, card, view: `rotazione ${o.angolo}°, inclinazione ${o.inclinazione}°`, oldYaml: card && (!before || compareVersions(before, OPTIONS_IN_FILE) < 0) });
     });
 
   const checkCard = () =>
@@ -270,7 +285,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
 
   const copyYaml = async () => {
     try {
-      await navigator.clipboard.writeText(cardYaml(slugify(slug), opts));
+      await navigator.clipboard.writeText(cardYaml(slugify(slug), current()));
       notify('YAML copiato: incollalo in una card Manuale della dashboard');
     } catch {
       notify('Non riesco a copiare: apri il file .yaml dentro lo ZIP', true);
@@ -363,7 +378,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                   </button>
                 ))}
               </div>
-              <button className="small" disabled={!nWalls} onClick={useView} data-tip="Gira la casa nell'anteprima, poi premi qui: la card partirà da questa vista">
+              <button className="small" disabled={!nWalls} onClick={useView} data-tip="Salva la vista che hai davanti. Se giri la casa e poi aggiorni Home Assistant, viene usata comunque">
                 📌 Usa questa vista come iniziale
               </button>
               <button className="small" onClick={() => set({ angolo: DEFAULTS.angolo, inclinazione: DEFAULTS.inclinazione })} data-tip="Torna alla vista di partenza">
@@ -423,6 +438,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
             {done && (
               <div className="ha-done">
                 <b>{done.house || done.card ? '✅ Copiato. Adesso in Home Assistant:' : '✅ Era già tutto aggiornato. Se vedi ancora la casa vecchia:'}</b>
+                <p>Vista iniziale: {done.view}</p>
                 <ol>
                   {done.card && (
                     <li>
@@ -434,7 +450,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                   )}
                   {done.oldYaml && (
                     <li>
-                      Solo questa volta: modifica la card nella dashboard, <i>Mostra editor di codice</i>, e sostituisci tutto con lo YAML nuovo. Da adesso le opzioni arrivano da qui.{' '}
+                      Solo questa volta: apri la <b>card</b> (matita sulla card, non sulla dashboard), <i>Mostra editor di codice</i>, e incolla lo YAML nuovo. Da adesso le opzioni arrivano da qui.{' '}
                       <button className="small" onClick={copyYaml}>
                         📋 Copia YAML
                       </button>
@@ -447,6 +463,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                   )}
                   <li>Ricarica la pagina della dashboard. Sul tablet chiudi del tutto l'app e riaprila.</li>
                 </ol>
+                <p>La card è piccola? La vista della dashboard deve essere di tipo <b>Pannello</b>.</p>
               </div>
             )}
 
@@ -500,12 +517,18 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
             <details className="ha-help">
               <summary>❓ Ho cambiato un'opzione ma non si vede</summary>
               <p>
-                Se nella card della dashboard ci sono righe come <code>stile:</code>, <code>muri:</code> o <code>angolo:</code>, vincono su quelle scelte qui. Lascia solo <code>type</code> e <code>file</code>: sostituisci tutto con questo YAML.
+                Se nella card della dashboard ci sono righe come <code>stile:</code>, <code>muri:</code> o <code>angolo:</code>, vincono su quelle scelte qui. Lascia solo <code>type</code> e <code>file</code>: nell'editor della card (non della dashboard) incolla questo YAML.
               </p>
               <button className="small" disabled={!nWalls} onClick={copyYaml}>
                 📋 Copia YAML
               </button>
               <p>Stile e ombre cambiati con i pulsanti sulla card valgono solo su quel dispositivo, finché non li cambi da qui.</p>
+            </details>
+            <details className="ha-help">
+              <summary>🔎 La casa si vede piccola</summary>
+              <p>
+                La vista della dashboard non è di tipo <b>Pannello</b>, quindi la card sta in una colonna stretta. In Home Assistant: ✏️ in alto a destra → matita accanto al nome della vista → <i>Tipo di vista</i>: <b>Pannello (1 card)</b> → Salva.
+              </p>
             </details>
             <details className="ha-help">
               <summary>✋ Copiare a mano, senza cartella collegata</summary>
@@ -541,7 +564,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                 </button>
               )}
             </div>
-            <div className="ha-card3d" ref={host} />
+            <div className="ha-card3d" ref={host} onPointerMove={(e) => e.buttons && Math.abs(e.movementX) + Math.abs(e.movementY) > 1 && (turned.current = true)} />
             <p className="muted small" style={{ margin: 0 }}>
               {note || 'Prova con stati finti: trascina per girare, tocca una stanza per entrarci, toccala di nuovo (o tienila premuta) per le sue luci.'}
             </p>
