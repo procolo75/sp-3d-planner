@@ -1,4 +1,4 @@
-# SP 3D Card per Home Assistant (prova 0.2)
+# SP 3D Card per Home Assistant (prova 0.3)
 
 La casa di SP 3D Planner in 3D dentro Home Assistant: si gira, si zooma e si tocca. Legge direttamente il progetto salvato dal planner (`.sp3d.json`): entità, posizioni e azioni al tocco sono quelle già impostate lì.
 
@@ -31,7 +31,7 @@ Sul Fire apri `http://<indirizzo-HA>:8123/local/sp-3d-card/prova.html`, meglio s
 
 ## 4. Aggiungi la card
 
-1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.2.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
+1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.3.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
 2. Crea una vista di tipo **Pannello (1 card)** in una dashboard di prova.
 3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Contiene solo le opzioni diverse da quelle predefinite, per esempio:
 
@@ -110,6 +110,8 @@ cp -X ~/Downloads/casa.sp3d.json /Volumes/config/www/sp-3d-card/
 | Opzione | Valori | Se manca |
 |---|---|---|
 | `file` | indirizzo del progetto | obbligatoria |
+| `stile` | `normale`, `realistico`, `tramonto`, `plastico`, `disegno`, `blueprint` (vedi [Stili](#stili)) | `normale` |
+| `ombre` | `true`, `false`: ombre e angoli ombreggiati di realistico, tramonto e plastico | `true` |
 | `muri` | `bassi`, `alti` | `bassi` |
 | `aspetto` | `chiara`, `giorno_notte` (segue `sun.sun`) | `chiara` |
 | `angolo` | rotazione iniziale in gradi | 25 |
@@ -119,12 +121,27 @@ cp -X ~/Downloads/casa.sp3d.json /Volumes/config/www/sp-3d-card/
 | `mobili` | `true`, `false` | `true` |
 | `nomi` | nomi delle stanze | `true` |
 | `altezza` | es. `600px` | riempie il pannello, altrimenti 480px |
-| `sfondo` | colore CSS | quello del tema |
+| `sfondo` | colore CSS | quello del tema (bianco nel disegno, blu nel blueprint) |
 | `fps` | contatore dei fotogrammi | `false` |
+
+## Stili
+
+| Stile | Com'è |
+|---|---|
+| `normale` | colori del progetto, il più leggero |
+| `realistico` | sole con ombre morbide, angoli ombreggiati, parquet, piastrelle e venature del legno |
+| `tramonto` | come il realistico, con luce bassa e calda e ombre lunghe |
+| `plastico` | modellino color avorio con contorni leggeri |
+| `disegno` | contorni neri e luce a gradini, su sfondo bianco |
+| `blueprint` | progetto tecnico blu con linee chiare |
+
+Il pavimento del realistico dipende dal nome della stanza: piastrelle in bagno e cucina, pietra su balconi e verande, cemento in garage e cantina, parquet altrove. Le ombre si calcolano una volta all'apertura, non mentre giri la casa. Le porte collegate a un sensore non fanno ombra, perché si muovono. Il «Realistico» della vista 3D del planner (path tracing) è un'altra cosa: serve una scheda grafica da computer e qualche secondo per immagine.
+
+In `prova.html` lo stile si cambia dal menu in alto: gira la casa con ognuno e confronta gli **fps** sul tuo tablet.
 
 ## Se il Fire è lento
 
-Prova nell'ordine: `risoluzione: 1`, poi `risoluzione: 0.75`, poi `mobili: false`.
+Prova nell'ordine: `stile: normale` (oppure `ombre: false`), poi `risoluzione: 1`, poi `risoluzione: 0.75`, poi `mobili: false`.
 
 ## Per sviluppatori
 
@@ -133,6 +150,7 @@ Codice in `src/ha3d/`:
 | File | Contenuto |
 |---|---|
 | `house.ts`, `material.ts`, `view.ts` | geometria, shader, camera e tocchi |
+| `looks.ts`, `bake.ts` | stili e ombre calcolate una volta sola |
 | `states.ts`, `card.ts` | stati di Home Assistant ed elemento `<sp-3d-card>` |
 | `config.ts` | opzioni, valori predefiniti e versione |
 | `bundle.ts` | file dello ZIP (funzioni pure) |

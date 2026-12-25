@@ -302,7 +302,7 @@ Sulla mappa: toccando una stanza o il pallino giallo accendi e spegni la luce, i
 
 Invece di un'immagine, la casa in **3D da girare con le dita** dentro Home Assistant: si entra nelle stanze, si accendono le luci, si vedono sensori e porte aperte. Usa una card nostra (`sp-3d-card`), senza HACS e senza ha-floorplan; le entità si collegano come spiegato qui sopra e le due mappe possono stare insieme.
 
-1. Menu **File → Card 3D per Home Assistant…**: prova la card con la tua casa e stati finti, scegli muri, aspetto, mobili, nomi, sfondo e risoluzione. Gira la casa come ti piace e premi **📌 Usa questa vista come iniziale**.
+1. Menu **File → Card 3D per Home Assistant…**: prova la card con la tua casa e stati finti, scegli lo **stile** (normale, realistico, tramonto, plastico, disegno, blueprint), muri, aspetto, mobili, nomi, sfondo e risoluzione. Gira la casa come ti piace e premi **📌 Usa questa vista come iniziale**.
 2. **⬇ Scarica ZIP** e copia la cartella `sp-3d-card` in `/config/www/`.
 3. Aggiungi la risorsa della card (tipo *Modulo JavaScript*) e incolla lo YAML in una card *Manuale*, in una vista *Pannello*.
 
