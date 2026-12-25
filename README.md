@@ -306,7 +306,7 @@ Invece di un'immagine, la casa in **3D da girare con le dita** dentro Home Assis
 2. **⬇ Scarica ZIP** e copia la cartella `sp-3d-card` in `/config/www/`.
 3. Aggiungi la risorsa della card (tipo *Modulo JavaScript*) e incolla lo YAML in una card *Manuale*, in una vista *Pannello*.
 
-Quando cambi mobili o entità basta **⬇ Scarica solo la casa** e sostituire quel file. Guida completa: [`docs/card-3d.md`](docs/card-3d.md). La card è una prima versione, ancora da provare su un Home Assistant vero.
+Quando cambi mobili o entità basta **🔄 Aggiorna Home Assistant**: scrive la casa direttamente nella cartella di Home Assistant collegata al computer con Samba (Chrome o Edge; [come collegarla](docs/card-3d.md#con-un-clic--aggiorna-home-assistant)). In alternativa **⬇ Scarica solo la casa** e sostituisci quel file. Guida completa: [`docs/card-3d.md`](docs/card-3d.md). La card è una prima versione, ancora da provare su un Home Assistant vero.
 
 ## 13. Simulazione colori delle pareti
 

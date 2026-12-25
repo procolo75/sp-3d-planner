@@ -44,7 +44,45 @@ ritorno: 120
 
 ## 5. Aggiornare
 
-**Hai cambiato mobili, muri o entità**: premi **⬇ Scarica solo la casa**, sostituisci il file e ricarica la pagina.
+**Hai cambiato mobili, muri, luci o sensori**: cambia solo il file della casa. Ci sono due modi.
+
+### Con un clic: 🔄 Aggiorna Home Assistant
+
+Il planner scrive il file direttamente nella cartella di Home Assistant. Serve **Chrome o Edge sul computer**, la card già installata e la cartella `config` collegata con Samba.
+
+**Prepara Samba in Home Assistant (una volta sola)**
+1. *Impostazioni → Componenti aggiuntivi* (nelle versioni recenti *App*) → negozio → cerca **Samba share** → *Installa*.
+2. In *Configurazione* scrivi un nome utente e una password (servono solo per Samba, non sono quelli di Home Assistant) e salva.
+3. In *Informazioni* premi *Avvia* e attiva *Avvia all'accensione*.
+
+Il componente c'è solo in Home Assistant OS. Con Docker va condivisa la cartella `config` dal computer che lo ospita.
+
+**Collega la cartella al Mac**
+1. Finder → *Vai → Connessione al server* (**⌘K**).
+2. Scrivi `smb://<indirizzo-HA>` (es. `smb://192.168.1.10` oppure `smb://homeassistant.local`) e premi *Connetti*.
+3. Scegli *Utente registrato*, scrivi utente e password di Samba e spunta *Ricorda la password nel portachiavi*.
+4. Scegli **config**. Per controllare, nel Terminale `ls /Volumes/config/www` deve mostrare `sp-3d-card`.
+
+Dopo un riavvio del Mac va ricollegata. Per farlo in automatico: *Impostazioni di Sistema → Generali → Elementi login* → **+** → scegli il disco `config`.
+
+**Su Windows**: in Esplora file scrivi `\\<indirizzo-HA>\config` nella barra dell'indirizzo ed entra con l'utente di Samba.
+
+**Aggiorna**
+1. Nella finestra **Card 3D per Home Assistant…** controlla che **Nome casa** sia quello usato nella card, poi premi **🔄 Aggiorna Home Assistant**.
+2. Solo la prima volta scegli la cartella `config → www → sp-3d-card` (sul Mac **⌘⇧G** e `/Volumes/config/www/sp-3d-card`) e consenti la modifica. Il planner la ricorda; ogni tanto il browser può richiedere il permesso.
+3. Ricarica la pagina della dashboard.
+
+Il planner rilegge il file dopo averlo scritto e ti avvisa se la copia non è riuscita. Tocca solo `<nome>.sp3d.json`: card, YAML e le altre cartelle restano come sono.
+
+| Messaggio | Cosa fare |
+|---|---|
+| *la cartella di Home Assistant non è raggiungibile* | `config` non è collegata: ripeti «Collega la cartella al Mac» |
+| *non trovo sp-3d-card.js* | hai scelto un'altra cartella, oppure la card non è ancora installata (punto 2) |
+| *prima non c'era* | il nome della casa è diverso da quello nella card: correggi il nome o la riga `file:` |
+
+### A mano
+
+Premi **⬇ Scarica solo la casa**, sostituisci il file e ricarica la pagina.
 
 ```
 xattr -c ~/Downloads/casa.sp3d.json
@@ -98,6 +136,7 @@ Codice in `src/ha3d/`:
 | `states.ts`, `card.ts` | stati di Home Assistant ed elemento `<sp-3d-card>` |
 | `config.ts` | opzioni, valori predefiniti e versione |
 | `bundle.ts` | file dello ZIP (funzioni pure) |
+| `haFolder.ts` | «Aggiorna Home Assistant»: scrittura nella cartella collegata con Samba |
 | `fakeHome.ts` | casa finta, usata da `demo.ts` (`prova.html`) e dall'anteprima nel planner (`src/ui/HaCardDialog.tsx`) |
 
 `npm run build:card` crea `public/ha/sp-3d-card.js` e `public/ha/prova.html`; parte da solo con `npm run dev` e `npm run build`. Con `npm run dev` già avviato, dopo una modifica alla card va rilanciato: l'anteprima si aggiorna subito, il file nello ZIP no.
