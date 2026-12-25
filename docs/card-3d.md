@@ -33,13 +33,21 @@ Sul Fire apri `http://<indirizzo-HA>:8123/local/sp-3d-card/prova.html`, meglio s
 
 1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.4.1` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
 2. Crea una vista di tipo **Pannello (1 card)** in una dashboard di prova.
-3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Contiene solo le opzioni diverse da quelle predefinite, per esempio:
+3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Contiene tutte le opzioni con i valori scelti, per esempio:
 
 ```yaml
 type: custom:sp-3d-card
 file: /local/sp-3d-card/casa.sp3d.json
-aspetto: giorno_notte
-ritorno: 120
+stile: realistico
+ombre: true
+muri: bassi
+aspetto: chiara
+angolo: 90
+inclinazione: 70
+ritorno: 60
+risoluzione: 1.5
+mobili: true
+nomi: true
 ```
 
 ## 5. Aggiornare

@@ -47,12 +47,12 @@ export const houseFile = (slug: string) => `${slug}.sp3d.json`;
 /** il progetto senza l'immagine della pianta: pesa e alla card non serve. Non modifica l'originale. */
 export const houseJson = (p: Project) => JSON.stringify({ ...p, background: undefined });
 
-/** configurazione da incollare in una card Manuale: solo le opzioni diverse da quelle predefinite */
+/** configurazione da incollare in una card Manuale: tutte le opzioni, così si vede cosa si può cambiare e niente resta sottinteso */
 export function cardYaml(slug: string, o: CardOptions): string {
   const lines = ['type: custom:sp-3d-card', `file: ${LOCAL}${houseFile(slug)}`];
-  for (const k of KEYS) if (o[k] !== DEFAULTS[k]) lines.push(`${k}: ${o[k]}`);
+  for (const k of KEYS) lines.push(`${k}: ${o[k]}`);
   // tra apici: per lo YAML quello che segue # è un commento
-  if (o.sfondo) lines.push(`sfondo: '${o.sfondo}'`);
+  lines.push(o.sfondo ? `sfondo: '${o.sfondo}'` : "# sfondo: '#1c1f24'   (senza questa riga vale quello dello stile o del tema)");
   return lines.join('\n') + '\n';
 }
 
