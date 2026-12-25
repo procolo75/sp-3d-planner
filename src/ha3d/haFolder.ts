@@ -1,10 +1,10 @@
-// «Aggiorna Home Assistant»: scrive la casa direttamente nella cartella sp-3d-card di Home Assistant, montata sul
+// «Aggiorna casa» e «Aggiorna card»: scrivono direttamente nella cartella sp-3d-card di Home Assistant, montata sul
 // computer con Samba. Usa la File System Access API (solo Chrome/Edge): la cartella si sceglie una volta e viene ricordata.
 import { get, set } from 'idb-keyval';
 import { CARD_DIR } from './bundle';
 
 const KEY = 'planner3d:ha-folder';
-const SCRIPT = 'sp-3d-card.js';
+export const SCRIPT = 'sp-3d-card.js';
 
 type Folder = FileSystemDirectoryHandle & {
   queryPermission?(o: { mode: 'readwrite' }): Promise<PermissionState>;
@@ -75,8 +75,8 @@ export async function allowed(dir: Folder): Promise<boolean> {
   return (await dir.requestPermission?.(o)) === 'granted';
 }
 
-/** scrive il file e lo rilegge per controllare la copia. `created` = in Home Assistant non c'era ancora */
-export async function writeHouse(dir: FileSystemDirectoryHandle, name: string, text: string): Promise<{ created: boolean }> {
+/** scrive il file e lo rilegge per controllare la copia. `created` = in Home Assistant non c'era ancora, `same` = era già identico */
+export async function writeFile(dir: FileSystemDirectoryHandle, name: string, text: string): Promise<{ created: boolean; same: boolean }> {
   let there = false;
   try {
     there = await hasCard(dir);
@@ -86,17 +86,17 @@ export async function writeHouse(dir: FileSystemDirectoryHandle, name: string, t
   if (!there) throw new Error('la cartella di Home Assistant non è raggiungibile. Controlla nel Finder che «config» sia collegata, poi riprova');
   let created = false;
   try {
-    await dir.getFileHandle(name);
+    if ((await (await (await dir.getFileHandle(name)).getFile()).text()) === text) return { created: false, same: true };
   } catch (e) {
     if (!isMissing(e)) throw e;
     created = true;
   }
-  // il browser scrive in un file temporaneo e lo scambia alla fine: se si interrompe resta la casa di prima
+  // il browser scrive in un file temporaneo e lo scambia alla fine: se si interrompe resta quello di prima
   const file = await dir.getFileHandle(name, { create: true });
   const w = await file.createWritable();
   await w.write(text);
   await w.close();
   const back = await (await dir.getFileHandle(name)).getFile();
-  if ((await back.text()) !== text) throw new Error('il file copiato è diverso dall\'originale: riprova, oppure usa «Scarica solo la casa»');
-  return { created };
+  if ((await back.text()) !== text) throw new Error('il file copiato è diverso dall\'originale: riprova, oppure copialo a mano');
+  return { created, same: false };
 }

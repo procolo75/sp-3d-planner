@@ -1017,6 +1017,46 @@ button.link {
   background: #1c1f24;
 }
 
+/* card 3D: quale pulsante usare in base a cosa è cambiato */
+.ha-when {
+  font-size: 13px;
+  margin-top: 6px;
+}
+.ha-updates {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ha-updates dt {
+  padding: 8px 10px 0;
+  font-size: 12px;
+}
+.ha-updates dd {
+  margin: 0;
+  padding: 6px 10px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ha-updates dd + dt {
+  border-top: 1px solid var(--line);
+}
+.ha-done {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #e6f4ea;
+  font-size: 12px;
+}
+.ha-done code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 /* istruzioni per collegare la cartella di Home Assistant */
 .ha-help {
   font-size: 12px;

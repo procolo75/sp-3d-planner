@@ -1,13 +1,13 @@
 // «Card 3D per Home Assistant»: prova la card con il progetto aperto, sceglie le opzioni e scarica i file da copiare in HA.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collectEntities, slugify } from '../ha/entities';
-import { cardBundle, cardYaml, cleanOptions, houseFile, houseJson, isCardScript, zipCard, type CardOptions } from '../ha3d/bundle';
+import { cardBundle, cardYaml, cleanOptions, houseFile, houseJson, isCardScript, RESOURCE, zipCard, type CardOptions } from '../ha3d/bundle';
 import '../ha3d/card';
 import type { Sp3dCard } from '../ha3d/card';
-import { DEFAULTS } from '../ha3d/config';
+import { CARD_VERSION, DEFAULTS } from '../ha3d/config';
 import { fakeHome, type FakeHome } from '../ha3d/fakeHome';
 import { LOOKS, type CardStyle } from '../ha3d/looks';
-import { allowed, chooseFolder, savedFolder, supportsFolder, writeHouse } from '../ha3d/haFolder';
+import { allowed, chooseFolder, savedFolder, SCRIPT, supportsFolder, writeFile } from '../ha3d/haFolder';
 import { derive } from '../model/derived';
 import { useStore } from '../model/store';
 import { notify } from './Notice';
@@ -57,6 +57,8 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState('');
   /** cartella sp-3d-card di Home Assistant, montata con Samba (undefined = la sto ancora cercando) */
   const [folder, setFolder] = useState<Awaited<ReturnType<typeof savedFolder>> | undefined>(undefined);
+  /** esito di «Aggiorna card»: resta scritto, perché poi c'è un passaggio da fare in Home Assistant */
+  const [cardDone, setCardDone] = useState<'' | 'new' | 'same'>('');
   useEffect(() => void savedFolder().then(setFolder), []);
   const host = useRef<HTMLDivElement>(null);
   const card = useRef<Sp3dCard | null>(null);
@@ -131,30 +133,56 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
     notify(`Scaricato «${f}»: copialo in /config/www/sp-3d-card/ al posto di quello vecchio e ricarica la pagina`);
   };
 
-  /** scrive la casa in Home Assistant. `ask` = scegli di nuovo la cartella */
-  const updateHa = async (ask = false) => {
-    const f = houseFile(slugify(slug));
+  /** cartella di Home Assistant con il permesso di scrivere (null = scelta annullata). `ask` = scegline un'altra */
+  const openFolder = async (ask = false) => {
+    let dir = ask ? null : folder;
+    if (!dir) {
+      dir = await chooseFolder();
+      if (dir) setFolder(dir);
+    }
+    if (dir && !(await allowed(dir))) throw new Error('il browser non ha il permesso di scrivere nella cartella. Riprova e scegli «Consenti»');
+    return dir;
+  };
+  const inHa = async (job: () => Promise<void>) => {
     setBusy(true);
     try {
-      let dir = ask ? null : folder;
-      if (!dir) {
-        dir = await chooseFolder();
-        if (dir) setFolder(dir);
-      }
-      if (dir) {
-        if (!(await allowed(dir))) throw new Error('il browser non ha il permesso di scrivere nella cartella. Riprova e scegli «Consenti»');
-        const { created } = await writeHouse(dir, f, houseJson(project));
-        notify(
-          created
-            ? `«${f}» copiato in Home Assistant, ma prima non c'era: controlla che nella card ci sia file: /local/sp-3d-card/${f}`
-            : `Home Assistant aggiornato («${f}»): ricarica la pagina della dashboard per vedere le modifiche`,
-          created,
-        );
-      }
+      await job();
     } catch (e) {
       notify('Non riesco ad aggiornare Home Assistant: ' + (e as Error).message, true);
     }
     setBusy(false);
+  };
+
+  const updateHouse = () =>
+    inHa(async () => {
+      const f = houseFile(slugify(slug));
+      const dir = await openFolder();
+      if (!dir) return;
+      const { created, same } = await writeFile(dir, f, houseJson(project));
+      if (created) notify(`«${f}» copiato in Home Assistant, ma prima non c'era: controlla che nella card ci sia file: /local/sp-3d-card/${f}`, true);
+      else notify(same ? `La casa in Home Assistant è già uguale a questa («${f}»)` : `Casa aggiornata («${f}»): ricarica la pagina della dashboard per vedere le modifiche`);
+    });
+
+  const updateCard = () =>
+    inHa(async () => {
+      const dir = await openFolder();
+      if (!dir) return;
+      const { same } = await writeFile(dir, SCRIPT, await fetchCard());
+      setCardDone(same ? 'same' : 'new');
+    });
+
+  const changeFolder = () =>
+    inHa(async () => {
+      if (await openFolder(true)) notify('Cartella di Home Assistant cambiata');
+    });
+
+  const copyResource = async () => {
+    try {
+      await navigator.clipboard.writeText(RESOURCE);
+      notify('Indirizzo copiato: incollalo nella risorsa della card in Home Assistant');
+    } catch {
+      notify('Non riesco a copiare: seleziona l\'indirizzo e copialo a mano', true);
+    }
   };
 
   const copyYaml = async () => {
@@ -266,30 +294,65 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                 {w}
               </p>
             ))}
+            <b className="ha-when">Prima installazione</b>
             <div className="row">
-              <button className="primary" disabled={!nWalls || busy} onClick={downloadZip} data-tip="Card, casa, YAML e istruzioni: serve per la prima installazione">
-                {busy ? '⏳ Creo…' : '⬇ Scarica ZIP'}
-              </button>
-              <button disabled={!nWalls || busy} onClick={downloadHouse} data-tip="Solo il file della casa: basta questo quando cambi mobili, muri o entità">
-                ⬇ Scarica solo la casa
-              </button>
-              <button disabled={!nWalls} onClick={copyYaml} data-tip="Copia la configurazione della card da incollare in Home Assistant">
-                📋 Copia YAML
+              <button className="primary" disabled={!nWalls || busy} onClick={downloadZip} data-tip="Card, casa, YAML e istruzioni">
+                {busy ? '⏳ Un attimo…' : '⬇ Scarica ZIP'}
               </button>
             </div>
-            <span className="muted small">Card già installata? Aggiorna la casa senza scaricarla</span>
+
+            <b className="ha-when">Card già installata: cosa hai cambiato?</b>
+            <dl className="ha-updates">
+              <dt>Mobili, muri, colori, stanze, luci, sensori, porte, telecamere</dt>
+              <dd>
+                {supportsFolder() && (
+                  <button disabled={!nWalls || busy || folder === undefined} onClick={updateHouse} data-tip="Scrive solo il file della casa nella cartella di Home Assistant collegata al computer">
+                    🏠 Aggiorna casa
+                  </button>
+                )}
+                <button className="small" disabled={!nWalls || busy} onClick={downloadHouse} data-tip="Il solo file della casa, da copiare a mano">
+                  ⬇ Scarica solo la casa
+                </button>
+              </dd>
+              <dt>Opzioni qui sopra: stile, ombre, muri bassi/alti, vista iniziale, sfondo…</dt>
+              <dd>
+                <button disabled={!nWalls} onClick={copyYaml} data-tip="Copia la configurazione, da incollare nella card al posto di quella vecchia">
+                  📋 Copia YAML
+                </button>
+                <span className="muted small">e incollalo nella card</span>
+              </dd>
+              <dt>Niente, ma è uscita una nuova versione della card (questa è la {CARD_VERSION})</dt>
+              <dd>
+                {supportsFolder() ? (
+                  <button disabled={busy || folder === undefined} onClick={updateCard} data-tip="Scrive solo il programma della card (sp-3d-card.js) nella cartella di Home Assistant. La casa e le opzioni restano come sono">
+                    🧩 Aggiorna card
+                  </button>
+                ) : (
+                  <span className="muted small">riscarica lo ZIP e ricopia la cartella</span>
+                )}
+              </dd>
+            </dl>
+            {cardDone && (
+              <div className="ha-done">
+                {cardDone === 'new' ? <b>✅ Card {CARD_VERSION} copiata. Manca un passaggio:</b> : <b>La card in Home Assistant è già la {CARD_VERSION}. Se vedi ancora quella vecchia:</b>}
+                <span>
+                  in Home Assistant apri <i>Impostazioni → Dashboard → ⋮ → Risorse</i>, tocca <code>sp-3d-card.js</code>, metti questo indirizzo e ricarica la pagina.
+                </span>
+                <code>{RESOURCE}</code>
+                <button className="small" onClick={copyResource}>
+                  📋 Copia indirizzo
+                </button>
+              </div>
+            )}
             {supportsFolder() ? (
               <>
-                <div className="row">
-                  <button disabled={!nWalls || busy || folder === undefined} onClick={() => updateHa()} data-tip="Scrive il file della casa nella cartella di Home Assistant collegata al computer. La prima volta ti chiede la cartella">
-                    🔄 Aggiorna Home Assistant
-                  </button>
-                  {folder && (
-                    <button className="small" disabled={!nWalls || busy} onClick={() => updateHa(true)} data-tip="Scegli un'altra cartella di Home Assistant e aggiorna quella">
+                {folder && (
+                  <div className="row">
+                    <button className="small" disabled={busy} onClick={changeFolder} data-tip="Scegli un'altra cartella sp-3d-card di Home Assistant">
                       📁 Cambia cartella
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
                 <details className="ha-help" key={String(!!folder)} open={folder === null}>
                   <summary>Come collegare la cartella di Home Assistant</summary>
                   <ol>
@@ -300,7 +363,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                       Sul Mac: Finder → <i>Vai → Connessione al server</i> (⌘K), scrivi <code>smb://indirizzo-di-HA</code>, entra con l'utente di Samba e scegli <b>config</b>. Su Windows: in Esplora file scrivi <code>\\indirizzo-di-HA\config</code>.
                     </li>
                     <li>
-                      Premi <b>🔄 Aggiorna Home Assistant</b> e scegli la cartella <b>config → www → sp-3d-card</b> (sul Mac: ⌘⇧G e <code>/Volumes/config/www/sp-3d-card</code>), poi consenti la modifica.
+                      Premi <b>🏠 Aggiorna casa</b> o <b>🧩 Aggiorna card</b> e scegli la cartella <b>config → www → sp-3d-card</b> (sul Mac: ⌘⇧G e <code>/Volumes/config/www/sp-3d-card</code>), poi consenti la modifica.
                     </li>
                   </ol>
                   <p>La cartella viene ricordata, ma dopo un riavvio del Mac «config» va ricollegata (punto 2).</p>
@@ -308,7 +371,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
               </>
             ) : (
               <p className="muted small" style={{ margin: 0 }}>
-                «Aggiorna Home Assistant» funziona solo con Chrome o Edge sul computer: qui usa «Scarica solo la casa».
+                L'aggiornamento con un clic funziona solo con Chrome o Edge sul computer.
               </p>
             )}
           </div>

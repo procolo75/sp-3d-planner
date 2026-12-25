@@ -37,6 +37,9 @@ export function cleanOptions(raw: unknown): CardOptions {
   };
 }
 
+/** indirizzo della risorsa in Home Assistant: la versione in fondo fa abbandonare la copia vecchia ai browser */
+export const RESOURCE = `${LOCAL}sp-3d-card.js?v=${CARD_VERSION}`;
+
 /** nome del file della casa */
 export const houseFile = (slug: string) => `${slug}.sp3d.json`;
 
@@ -83,14 +86,15 @@ INSTALLAZIONE
 
    Se la cartella /config/www non esisteva, riavvia Home Assistant.
 2. Impostazioni → Dashboard → ⋮ → Risorse → Aggiungi risorsa:
-     indirizzo  ${LOCAL}sp-3d-card.js?v=${CARD_VERSION}
+     indirizzo  ${RESOURCE}
      tipo       Modulo JavaScript
    Se la voce Risorse non c'è, attiva la «Modalità avanzata» nel tuo profilo utente.
 3. Nella dashboard crea una vista di tipo «Pannello», poi Aggiungi card → Manuale
    e incolla il contenuto di ${slug}.yaml.
 
 QUANDO CAMBI LA CASA (mobili, muri, entità)
-Nel planner premi «Scarica solo la casa», copia ${house} al posto di quello vecchio:
+Nel planner premi «Aggiorna casa» (Chrome o Edge, con «config» collegata al computer).
+Oppure a mano: premi «Scarica solo la casa», copia ${house} al posto di quello vecchio:
 
      xattr -c ~/Downloads/${house}
      cp -X ~/Downloads/${house} /Volumes/config/www/${CARD_DIR}/
@@ -99,7 +103,7 @@ e ricarica la pagina. Se il browser lo ha chiamato «${slug}.sp3d (1).json» o s
 rinominalo prima in ${house}.
 
 QUANDO ESCE UNA NUOVA VERSIONE DELLA CARD
-Ricopia tutta la cartella e cambia ?v=… nella risorsa con la nuova versione.
+Nel planner premi «Aggiorna card» (oppure ricopia tutta la cartella) e cambia ?v=… nella risorsa con la nuova versione.
 
 ATTENZIONE
 I file in www si aprono senza password da chiunque raggiunga Home Assistant e ne

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findCardFolder, writeHouse } from './haFolder';
+import { findCardFolder, writeFile } from './haFolder';
 
 /** cartella finta: oggetti = cartelle, testi = file */
 type Tree = { [name: string]: Tree | string };
@@ -33,14 +33,20 @@ describe('cartella di Home Assistant', () => {
   });
   it('sostituisce solo la casa e dice se il file è nuovo', async () => {
     const t: Tree = card();
-    expect(await writeHouse(folder('sp-3d-card', t), 'casa.sp3d.json', 'nuova')).toEqual({ created: false });
-    expect(await writeHouse(folder('sp-3d-card', t), 'mare.sp3d.json', 'mare')).toEqual({ created: true });
+    expect(await writeFile(folder('sp-3d-card', t), 'casa.sp3d.json', 'nuova')).toEqual({ created: false, same: false });
+    expect(await writeFile(folder('sp-3d-card', t), 'casa.sp3d.json', 'nuova')).toEqual({ created: false, same: true });
+    expect(await writeFile(folder('sp-3d-card', t), 'mare.sp3d.json', 'mare')).toEqual({ created: true, same: false });
     expect(t).toEqual({ 'sp-3d-card.js': 'x', 'casa.sp3d.json': 'nuova', 'mare.sp3d.json': 'mare' });
+  });
+  it('aggiorna la card senza toccare la casa', async () => {
+    const t: Tree = card();
+    expect(await writeFile(folder('sp-3d-card', t), 'sp-3d-card.js', 'nuova card')).toEqual({ created: false, same: false });
+    expect(t).toEqual({ 'sp-3d-card.js': 'nuova card', 'casa.sp3d.json': 'vecchia' });
   });
   it('si ferma se la cartella non è collegata o la copia è rovinata', async () => {
     const empty: Tree = {};
-    await expect(writeHouse(folder('sp-3d-card', empty), 'casa.sp3d.json', 'nuova')).rejects.toThrow('config');
+    await expect(writeFile(folder('sp-3d-card', empty), 'casa.sp3d.json', 'nuova')).rejects.toThrow('config');
     expect(empty).toEqual({});
-    await expect(writeHouse(folder('sp-3d-card', card(), true), 'casa.sp3d.json', 'nuova')).rejects.toThrow('diverso');
+    await expect(writeFile(folder('sp-3d-card', card(), true), 'casa.sp3d.json', 'nuova')).rejects.toThrow('diverso');
   });
 });
