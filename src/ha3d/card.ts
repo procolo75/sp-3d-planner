@@ -46,6 +46,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit;-webkit-tap-highlight-
 .styles[hidden]{display:none}
 .styles button{min-height:44px;padding:0 16px;border-radius:9px;background:none;color:#fff;font-size:15px;text-align:left;flex:none}
 .styles .on{background:#2563b8}
+.styles small{padding:4px 16px;color:#aeb6c1;font-size:12px}
 .fps{position:absolute;left:10px;bottom:10px;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.7);color:#7dff9b;font:13px/1.3 monospace;pointer-events:none}
 .msg{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--primary-text-color,#e6e8eb);font-size:16px;line-height:1.45;white-space:pre-line}
 .msg:empty{display:none}
@@ -135,6 +136,8 @@ export class Sp3dCard extends HTMLElement {
       });
       this.menu.append(b);
     }
+    // la versione che sta girando su questo dispositivo: può essere più vecchia del file copiato, per colpa della cache
+    this.menu.insertAdjacentHTML('beforeend', `<small>card ${CARD_VERSION}</small>`);
     sh.querySelector('.style')!.addEventListener('click', () => (this.menu.hidden = !this.menu.hidden));
     // toccando la casa l'elenco si chiude
     sh.querySelector('.view')!.addEventListener('pointerdown', () => (this.menu.hidden = true), true);

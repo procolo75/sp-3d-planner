@@ -3,7 +3,7 @@
 import type { CardStyle } from './looks';
 
 /** da aumentare a ogni modifica della card: finisce in ?v=… nella risorsa di Home Assistant, che altrimenti tiene la vecchia in cache */
-export const CARD_VERSION = '0.4.0';
+export const CARD_VERSION = '0.4.1';
 
 export interface CardConfig {
   type?: string;

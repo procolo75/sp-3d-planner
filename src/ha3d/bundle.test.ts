@@ -1,7 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../model/types';
-import { cardBundle, cardYaml, cleanOptions, houseJson, isCardScript, RESOURCE, zipCard } from './bundle';
+import { cardBundle, cardVersion, cardYaml, cleanOptions, compareVersions, houseJson, isCardScript, RESOURCE, zipCard } from './bundle';
 import { CARD_VERSION, DEFAULTS } from './config';
 import { LOOKS } from './looks';
 import { sampleProject } from './sample';
@@ -62,6 +62,13 @@ describe('ZIP della card 3D', () => {
     expect(out).not.toHaveProperty('background');
     cardBundle(p, 'casa', cleanOptions({}), '');
     expect(p).toEqual(before);
+  });
+  it('versione della card installata', () => {
+    expect(cardVersion('const a="187",b="0.4.0";')).toBe('0.4.0');
+    expect(cardVersion('niente')).toBeUndefined();
+    expect(compareVersions('0.4.0', '0.4.0')).toBe(0);
+    expect(compareVersions('0.4.9', '0.4.10')).toBeLessThan(0);
+    expect(compareVersions('1.0.0', '0.9.9')).toBeGreaterThan(0);
   });
   it('riconosce la pagina del sito arrivata al posto della card', () => {
     expect(isCardScript('customElements.define("sp-3d-card",X)')).toBe(true);

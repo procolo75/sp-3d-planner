@@ -68,6 +68,12 @@ export async function chooseFolder(): Promise<Folder | null> {
   return found;
 }
 
+/** true se si può già leggere senza chiedere niente (il permesso si può chiedere solo dopo un clic) */
+export const readable = async (dir: Folder) => !dir.queryPermission || (await dir.queryPermission({ mode: 'readwrite' })) === 'granted';
+
+/** testo della card installata */
+export const readCard = async (dir: FileSystemDirectoryHandle) => (await (await dir.getFileHandle(SCRIPT)).getFile()).text();
+
 /** chiede il permesso di scrivere (il browser può richiederlo a ogni nuova visita) */
 export async function allowed(dir: Folder): Promise<boolean> {
   const o = { mode: 'readwrite' } as const;

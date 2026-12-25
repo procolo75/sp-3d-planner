@@ -1,14 +1,14 @@
 // «Card 3D per Home Assistant»: prova la card con il progetto aperto, sceglie le opzioni e scarica i file da copiare in HA.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collectEntities, slugify } from '../ha/entities';
-import { cardBundle, cardYaml, cleanOptions, houseFile, houseJson, isCardScript, RESOURCE, zipCard, type CardOptions } from '../ha3d/bundle';
+import { cardBundle, cardVersion, cardYaml, cleanOptions, compareVersions, houseFile, houseJson, isCardScript, RESOURCE, zipCard, type CardOptions } from '../ha3d/bundle';
 import '../ha3d/card';
 import type { Sp3dCard } from '../ha3d/card';
 import { CARD_VERSION, DEFAULTS } from '../ha3d/config';
 import { fakeHome, type FakeHome } from '../ha3d/fakeHome';
 import { LOOKS, type CardStyle, type LiveLook } from '../ha3d/looks';
 import { openCodePrompt } from '../ha3d/opencode';
-import { allowed, chooseFolder, savedFolder, SCRIPT, supportsFolder, writeFile } from '../ha3d/haFolder';
+import { allowed, chooseFolder, readable, readCard, savedFolder, SCRIPT, supportsFolder, writeFile } from '../ha3d/haFolder';
 import { derive } from '../model/derived';
 import { useStore } from '../model/store';
 import { notify } from './Notice';
@@ -78,7 +78,19 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
   const [folder, setFolder] = useState<Awaited<ReturnType<typeof savedFolder>> | undefined>(undefined);
   /** esito di «Aggiorna card»: resta scritto, perché poi c'è un passaggio da fare in Home Assistant */
   const [cardDone, setCardDone] = useState<'' | 'new' | 'same'>('');
-  useEffect(() => void savedFolder().then(setFolder), []);
+  /** versione della card in Home Assistant: undefined = da controllare, null = non riconosciuta */
+  const [installed, setInstalled] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    void savedFolder().then(async (dir) => {
+      setFolder(dir);
+      try {
+        // se il permesso c'è già si controlla da soli, altrimenti serve un clic
+        if (dir && (await readable(dir))) setInstalled(cardVersion(await readCard(dir)) ?? null);
+      } catch {
+        /* cartella non collegata: resta il pulsante */
+      }
+    });
+  }, []);
   const host = useRef<HTMLDivElement>(null);
   const card = useRef<Sp3dCard | null>(null);
   const home = useRef<FakeHome | null>(null);
@@ -178,7 +190,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
     try {
       await job();
     } catch (e) {
-      notify('Non riesco ad aggiornare Home Assistant: ' + (e as Error).message, true);
+      notify('Home Assistant: ' + (e as Error).message, true);
     }
     setBusy(false);
   };
@@ -199,12 +211,33 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
       if (!dir) return;
       const { same } = await writeFile(dir, SCRIPT, await fetchCard());
       setCardDone(same ? 'same' : 'new');
+      setInstalled(CARD_VERSION);
+    });
+
+  const checkCard = () =>
+    inHa(async () => {
+      const dir = await openFolder();
+      if (!dir) return;
+      let text: string;
+      try {
+        text = await readCard(dir);
+      } catch {
+        setInstalled(undefined);
+        throw new Error('non riesco a leggere la card. Controlla nel Finder che «config» sia collegata, poi riprova');
+      }
+      setInstalled(cardVersion(text) ?? null);
     });
 
   const changeFolder = () =>
     inHa(async () => {
-      if (await openFolder(true)) notify('Cartella di Home Assistant cambiata');
+      const dir = await openFolder(true);
+      if (!dir) return;
+      setCardDone('');
+      setInstalled(cardVersion(await readCard(dir)) ?? null);
+      notify('Cartella di Home Assistant cambiata');
     });
+  /** < 0 = in Home Assistant c'è una card più vecchia */
+  const age = installed ? compareVersions(installed, CARD_VERSION) : undefined;
 
   const copyResource = async () => {
     try {
@@ -373,7 +406,20 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                 </button>
                 <span className="muted small">e incollalo nella card</span>
               </dd>
-              <dt>Niente, ma è uscita una nuova versione della card (questa è la {CARD_VERSION})</dt>
+              <dt>
+                Niente, ma è uscita una nuova versione della card
+                <div className={'ha-version' + (age === 0 ? ' ok' : age !== undefined && age < 0 ? ' old' : '')} role="status">
+                  {installed === undefined
+                    ? `Disponibile: ${CARD_VERSION}`
+                    : installed === null
+                      ? `Installata: versione non riconosciuta · disponibile: ${CARD_VERSION}`
+                      : age === 0
+                        ? `✅ Installata: ${installed}, è l'ultima`
+                        : age! < 0
+                          ? `⚠️ Installata: ${installed} · disponibile: ${CARD_VERSION}`
+                          : `Installata: ${installed}, più nuova di questa (${CARD_VERSION}): ricarica il planner`}
+                </div>
+              </dt>
               <dd>
                 {supportsFolder() ? (
                   <button disabled={busy || folder === undefined} onClick={updateCard} data-tip="Scrive solo il programma della card (sp-3d-card.js) nella cartella di Home Assistant. La casa e le opzioni restano come sono">
@@ -381,6 +427,11 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                   </button>
                 ) : (
                   <span className="muted small">riscarica lo ZIP e ricopia la cartella</span>
+                )}
+                {supportsFolder() && installed === undefined && (
+                  <button className="small" disabled={busy || folder === undefined} onClick={checkCard} data-tip="Legge la versione della card nella cartella di Home Assistant, senza modificare niente">
+                    🔍 Controlla versione
+                  </button>
                 )}
               </dd>
             </dl>

@@ -1034,6 +1034,19 @@ button.link {
   color: #fff;
 }
 
+/* card 3D: versione installata e disponibile */
+.ha-version {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.ha-version.ok {
+  color: #1a7f37;
+}
+.ha-version.old {
+  color: #9a5b00;
+  font-weight: 600;
+}
+
 /* card 3D: quale pulsante usare in base a cosa è cambiato */
 .ha-when {
   font-size: 13px;

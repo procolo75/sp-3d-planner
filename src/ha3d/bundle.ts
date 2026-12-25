@@ -59,6 +59,15 @@ export function cardYaml(slug: string, o: CardOptions): string {
 /** true se è davvero la card: i server di sviluppo rispondono con la pagina del sito anche quando il file manca */
 export const isCardScript = (text: string) => !/^\s*</.test(text) && text.includes('sp-3d-card');
 
+/** versione scritta dentro il file della card (undefined = non si riconosce) */
+export const cardVersion = (script: string) => /["'`](\d+\.\d+\.\d+)["'`]/.exec(script)?.[1];
+
+/** negativo se `a` è più vecchia di `b`, 0 se uguali */
+export function compareVersions(a: string, b: string): number {
+  const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+}
+
 /** percorso nello ZIP → contenuto */
 export function cardBundle(p: Project, slug: string, o: CardOptions, script: string, warnings: string[] = []): Record<string, string> {
   return {
