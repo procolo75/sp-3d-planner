@@ -1,0 +1,105 @@
+// File per installare la card 3D in Home Assistant: progetto, YAML, istruzioni e ZIP. Funzioni pure.
+import { strToU8, zipSync } from 'fflate';
+import type { Project } from '../model/types';
+import { CARD_VERSION, clampElevation, DEFAULTS, type CardConfig } from './config';
+
+/** cartella dello ZIP e, dentro /config/www, di Home Assistant */
+export const CARD_DIR = 'sp-3d-card';
+const LOCAL = `/local/${CARD_DIR}/`;
+
+/** opzioni scelte nel planner: tutte presenti, tranne lo sfondo (vuoto = quello del tema) */
+export type CardOptions = Required<Pick<CardConfig, keyof typeof DEFAULTS>> & { sfondo?: string };
+
+/** ordine delle righe nello YAML */
+const KEYS = Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[];
+
+/** opzioni lette dal browser: quelle mancanti o rovinate tornano al valore predefinito */
+export function cleanOptions(raw: unknown): CardOptions {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const n = (k: 'angolo' | 'inclinazione' | 'ritorno' | 'risoluzione', min: number, max: number) => {
+    const x = r[k];
+    return typeof x === 'number' && Number.isFinite(x) ? Math.max(min, Math.min(max, x)) : DEFAULTS[k];
+  };
+  const b = (k: 'mobili' | 'nomi') => (typeof r[k] === 'boolean' ? (r[k] as boolean) : DEFAULTS[k]);
+  return {
+    muri: r.muri === 'alti' ? 'alti' : 'bassi',
+    aspetto: r.aspetto === 'giorno_notte' ? 'giorno_notte' : 'chiara',
+    angolo: n('angolo', -180, 180),
+    inclinazione: clampElevation(n('inclinazione', 0, 90)),
+    ritorno: n('ritorno', 0, 3600),
+    risoluzione: n('risoluzione', 0.5, 2),
+    mobili: b('mobili'),
+    nomi: b('nomi'),
+    ...(typeof r.sfondo === 'string' && /^#[0-9a-f]{6}$/i.test(r.sfondo) ? { sfondo: r.sfondo } : {}),
+  };
+}
+
+/** nome del file della casa */
+export const houseFile = (slug: string) => `${slug}.sp3d.json`;
+
+/** il progetto senza l'immagine della pianta: pesa e alla card non serve. Non modifica l'originale. */
+export const houseJson = (p: Project) => JSON.stringify({ ...p, background: undefined });
+
+/** configurazione da incollare in una card Manuale: solo le opzioni diverse da quelle predefinite */
+export function cardYaml(slug: string, o: CardOptions): string {
+  const lines = ['type: custom:sp-3d-card', `file: ${LOCAL}${houseFile(slug)}`];
+  for (const k of KEYS) if (o[k] !== DEFAULTS[k]) lines.push(`${k}: ${o[k]}`);
+  // tra apici: per lo YAML quello che segue # è un commento
+  if (o.sfondo) lines.push(`sfondo: '${o.sfondo}'`);
+  return lines.join('\n') + '\n';
+}
+
+/** true se è davvero la card: i server di sviluppo rispondono con la pagina del sito anche quando il file manca */
+export const isCardScript = (text: string) => !/^\s*</.test(text) && text.includes('sp-3d-card');
+
+/** percorso nello ZIP → contenuto */
+export function cardBundle(p: Project, slug: string, o: CardOptions, script: string, warnings: string[] = []): Record<string, string> {
+  return {
+    [`${CARD_DIR}/sp-3d-card.js`]: script,
+    [`${CARD_DIR}/${houseFile(slug)}`]: houseJson(p),
+    [`${CARD_DIR}/${slug}.yaml`]: cardYaml(slug, o),
+    [`${CARD_DIR}/LEGGIMI.txt`]: readme(p, slug, warnings),
+  };
+}
+
+export const zipCard = (files: Record<string, string>): Uint8Array => zipSync(Object.fromEntries(Object.entries(files).map(([path, text]) => [path, strToU8(text)])));
+
+function readme(p: Project, slug: string, warnings: string[]) {
+  const house = houseFile(slug);
+  return `Card 3D di Home Assistant per «${p.name || slug}»
+Creata con SP 3D Planner il ${new Date().toLocaleString('it-IT')} (card ${CARD_VERSION}).
+
+INSTALLAZIONE
+1. Copia la cartella «${CARD_DIR}» di questo ZIP dentro /config/www/
+   (deve risultare /config/www/${CARD_DIR}/sp-3d-card.js).
+   Dal Mac, con la condivisione «config» collegata nel Finder e la cartella in Download,
+   apri il Terminale e scrivi:
+
+     xattr -cr ~/Downloads/${CARD_DIR}
+     cp -R -X ~/Downloads/${CARD_DIR} /Volumes/config/www/
+
+   Se la cartella /config/www non esisteva, riavvia Home Assistant.
+2. Impostazioni → Dashboard → ⋮ → Risorse → Aggiungi risorsa:
+     indirizzo  ${LOCAL}sp-3d-card.js?v=${CARD_VERSION}
+     tipo       Modulo JavaScript
+   Se la voce Risorse non c'è, attiva la «Modalità avanzata» nel tuo profilo utente.
+3. Nella dashboard crea una vista di tipo «Pannello», poi Aggiungi card → Manuale
+   e incolla il contenuto di ${slug}.yaml.
+
+QUANDO CAMBI LA CASA (mobili, muri, entità)
+Nel planner premi «Scarica solo la casa», copia ${house} al posto di quello vecchio:
+
+     xattr -c ~/Downloads/${house}
+     cp -X ~/Downloads/${house} /Volumes/config/www/${CARD_DIR}/
+
+e ricarica la pagina. Se il browser lo ha chiamato «${slug}.sp3d (1).json» o simile,
+rinominalo prima in ${house}.
+
+QUANDO ESCE UNA NUOVA VERSIONE DELLA CARD
+Ricopia tutta la cartella e cambia ?v=… nella risorsa con la nuova versione.
+
+ATTENZIONE
+I file in www si aprono senza password da chiunque raggiunga Home Assistant e ne
+conosca l'indirizzo: vale anche per ${house}.
+${warnings.length ? '\nAVVISI\n' + warnings.map((w) => '- ' + w).join('\n') + '\n' : ''}`;
+}

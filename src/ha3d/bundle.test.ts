@@ -1,0 +1,56 @@
+import { strFromU8, unzipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+import type { Project } from '../model/types';
+import { cardBundle, cardYaml, cleanOptions, houseJson, isCardScript, zipCard } from './bundle';
+import { CARD_VERSION } from './config';
+import { sampleProject } from './sample';
+
+const withPlan = (): Project => ({ ...sampleProject(), background: { src: 'data:image/png;base64,AAAA' } as unknown as Project['background'] });
+
+describe('YAML della card 3D', () => {
+  it('senza modifiche restano solo tipo e file', () => {
+    expect(cardYaml('casa', cleanOptions({}))).toBe('type: custom:sp-3d-card\nfile: /local/sp-3d-card/casa.sp3d.json\n');
+  });
+  it('scrive solo le opzioni cambiate, anche false e 0', () => {
+    expect(cardYaml('casa', cleanOptions({ muri: 'alti', angolo: 0, ritorno: 0, mobili: false, nomi: true }))).toBe(
+      'type: custom:sp-3d-card\nfile: /local/sp-3d-card/casa.sp3d.json\nmuri: alti\nangolo: 0\nritorno: 0\nmobili: false\n',
+    );
+    const y = cardYaml('casa', cleanOptions({ aspetto: 'giorno_notte', angolo: -120, inclinazione: 70, risoluzione: 0.75, nomi: false }));
+    for (const l of ['aspetto: giorno_notte', 'angolo: -120', 'inclinazione: 70', 'risoluzione: 0.75', 'nomi: false']) expect(y.split('\n')).toContain(l);
+  });
+  it('lo sfondo sta tra apici, altrimenti # sarebbe un commento', () => {
+    expect(cardYaml('casa', cleanOptions({ sfondo: '#1c1f24' }))).toContain("\nsfondo: '#1c1f24'\n");
+  });
+  it('opzioni salvate rovinate tornano ai valori predefiniti', () => {
+    const def = cleanOptions({});
+    for (const bad of [null, 'x', { muri: 3, angolo: '9', ritorno: NaN, mobili: 'no', sfondo: "red'\nx: 1" }]) expect(cleanOptions(bad)).toEqual(def);
+    expect(cleanOptions({ inclinazione: 2, risoluzione: 9 })).toMatchObject({ inclinazione: 10, risoluzione: 2 });
+  });
+});
+
+describe('ZIP della card 3D', () => {
+  it('contiene la cartella con card, casa, YAML e istruzioni', () => {
+    const files = unzipSync(zipCard(cardBundle(withPlan(), 'casa_mia', cleanOptions({ muri: 'alti' }), '/* sp-3d-card è */', ['Luce «x»: manca'])));
+    const text = (f: string) => strFromU8(files['sp-3d-card/' + f]);
+    expect(Object.keys(files).sort()).toEqual(['LEGGIMI.txt', 'casa_mia.sp3d.json', 'casa_mia.yaml', 'sp-3d-card.js'].map((f) => 'sp-3d-card/' + f));
+    expect(text('sp-3d-card.js')).toBe('/* sp-3d-card è */');
+    expect(text('casa_mia.yaml')).toContain('file: /local/sp-3d-card/casa_mia.sp3d.json\nmuri: alti');
+    for (const s of [`/local/sp-3d-card/sp-3d-card.js?v=${CARD_VERSION}`, 'Modulo JavaScript', 'xattr -cr', 'cp -R -X', 'Pannello', 'Luce «x»: manca']) expect(text('LEGGIMI.txt')).toContain(s);
+  });
+  it('la casa è il progetto senza immagine della pianta, e quello aperto non cambia', () => {
+    const p = withPlan();
+    const before = structuredClone(p);
+    const out = JSON.parse(houseJson(p));
+    const { background, ...rest } = before;
+    expect(background).toBeDefined();
+    expect(out).toEqual(JSON.parse(JSON.stringify(rest)));
+    expect(out).not.toHaveProperty('background');
+    cardBundle(p, 'casa', cleanOptions({}), '');
+    expect(p).toEqual(before);
+  });
+  it('riconosce la pagina del sito arrivata al posto della card', () => {
+    expect(isCardScript('customElements.define("sp-3d-card",X)')).toBe(true);
+    expect(isCardScript('<!doctype html><title>sp-3d-card</title>')).toBe(false);
+    expect(isCardScript('')).toBe(false);
+  });
+});
