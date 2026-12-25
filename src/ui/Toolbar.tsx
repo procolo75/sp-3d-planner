@@ -106,6 +106,12 @@ export function Toolbar() {
           onClick: fire('planner:ha-export'),
           tip: 'Crea la mappa interattiva per Home Assistant (card ha-floorplan): immagine 3D o pianta, luci che si accendono, sensori, porte e telecamere',
         },
+        {
+          label: 'Card 3D per Home Assistant…',
+          icon: '🧊',
+          onClick: fire('planner:ha-card'),
+          tip: 'Mostra la casa in 3D ruotabile in Home Assistant (card sp-3d-card): provala qui e scarica i file da copiare',
+        },
       ],
     },
     {

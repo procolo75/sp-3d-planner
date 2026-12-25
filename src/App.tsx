@@ -15,26 +15,31 @@ import { FocusBar } from './ui/FocusBar';
 import { Side } from './ui/Side';
 import './App.css';
 
-// la simulazione colori (con la mazzetta) si carica solo quando si apre
+// la simulazione colori (con la mazzetta) e la card 3D si caricano solo quando si aprono
 const PaintDialog = lazy(() => import('./ui/PaintDialog'));
+const HaCardDialog = lazy(() => import('./ui/HaCardDialog'));
 
 export default function App() {
   const view = useStore((s) => s.view);
   const [ready, setReady] = useState(false);
   const [wizard, setWizard] = useState(false);
   const [haExport, setHaExport] = useState(false);
+  const [haCard, setHaCard] = useState(false);
   /** simulazione colori: stanza da cui partire ('' = la prima), null = chiusa */
   const [paint, setPaint] = useState<string | null>(null);
   useEffect(() => {
     const open = () => setWizard(true);
     const ha = () => setHaExport(true);
+    const card3d = () => setHaCard(true);
     const colors = (e: Event) => setPaint(((e as CustomEvent).detail as string | null) ?? '');
     window.addEventListener('planner:paint', colors);
     window.addEventListener('planner:wizard', open);
     window.addEventListener('planner:ha-export', ha);
+    window.addEventListener('planner:ha-card', card3d);
     return () => {
       window.removeEventListener('planner:wizard', open);
       window.removeEventListener('planner:ha-export', ha);
+      window.removeEventListener('planner:ha-card', card3d);
       window.removeEventListener('planner:paint', colors);
     };
   }, []);
@@ -84,6 +89,11 @@ export default function App() {
         </Suspense>
       )}
       {haExport && <HaExportDialog onClose={() => setHaExport(false)} />}
+      {haCard && (
+        <Suspense fallback={null}>
+          <HaCardDialog onClose={() => setHaCard(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

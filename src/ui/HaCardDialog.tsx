@@ -1,0 +1,258 @@
+// «Card 3D per Home Assistant»: prova la card con il progetto aperto, sceglie le opzioni e scarica i file da copiare in HA.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { collectEntities, slugify } from '../ha/entities';
+import { cardBundle, cardYaml, cleanOptions, houseFile, houseJson, isCardScript, zipCard, type CardOptions } from '../ha3d/bundle';
+import '../ha3d/card';
+import type { Sp3dCard } from '../ha3d/card';
+import { DEFAULTS } from '../ha3d/config';
+import { fakeHome, type FakeHome } from '../ha3d/fakeHome';
+import { derive } from '../model/derived';
+import { useStore } from '../model/store';
+import { notify } from './Notice';
+
+/** opzioni salvate nel browser, per nome della casa */
+const optionsKey = (slug: string) => `planner3d:ha-card:${slug}`;
+function loadOptions(slug: string): CardOptions | null {
+  try {
+    const s = localStorage.getItem(optionsKey(slug));
+    return s ? cleanOptions(JSON.parse(s)) : null;
+  } catch {
+    return null;
+  }
+}
+function saveOptions(slug: string, o: CardOptions) {
+  try {
+    localStorage.setItem(optionsKey(slug), JSON.stringify(o));
+  } catch {
+    /* spazio pieno: pazienza */
+  }
+}
+
+async function fetchCard(): Promise<string> {
+  const url = import.meta.env.BASE_URL + 'ha/sp-3d-card.js';
+  const r = await fetch(url, { cache: 'no-cache' });
+  const text = r.ok ? await r.text() : '';
+  if (!isCardScript(text)) throw new Error(`manca il file della card (${url}). Ricarica la pagina e riprova; se il programma gira sul tuo computer esegui «npm run build:card»`);
+  return text;
+}
+
+function save(name: string, data: BlobPart, type: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const preview = (o: CardOptions) => ({ ...o, altezza: '100%' });
+
+export default function HaCardDialog({ onClose }: { onClose: () => void }) {
+  const project = useStore((s) => s.project);
+  const [slug, setSlug] = useState(() => slugify(project.name || 'casa'));
+  const [opts, setOpts] = useState<CardOptions>(() => loadOptions(slug) ?? cleanOptions({}));
+  const [busy, setBusy] = useState(false);
+  /** ultima azione fatta nell'anteprima */
+  const [note, setNote] = useState('');
+  const host = useRef<HTMLDivElement>(null);
+  const card = useRef<Sp3dCard | null>(null);
+  const home = useRef<FakeHome | null>(null);
+  const firstOpts = useRef(opts);
+
+  const ents = useMemo(() => collectEntities(project, derive(project)), [project]);
+  const nWalls = Object.keys(project.walls).length;
+
+  const set = (patch: Partial<CardOptions>) => {
+    const next = { ...opts, ...patch };
+    setOpts(next);
+    saveOptions(slugify(slug), next);
+  };
+  /** nome scritto: se per quella casa ci sono opzioni salvate si riprendono */
+  const commitSlug = () => {
+    const s = slugify(slug);
+    setSlug(s);
+    const saved = loadOptions(s);
+    if (saved) setOpts(saved);
+    else saveOptions(s, opts);
+  };
+
+  // la card vera, montata a mano; togliendola dalla pagina libera da sola la scheda grafica
+  useEffect(() => {
+    const el = document.createElement('sp-3d-card') as Sp3dCard;
+    el.setConfig(preview(firstOpts.current));
+    host.current!.append(el);
+    card.current = el;
+    home.current = fakeHome(el, setNote);
+    return () => {
+      el.remove();
+      card.current = home.current = null;
+    };
+  }, []);
+  useEffect(() => void home.current?.open(project), [project]);
+  // ogni cambio ricostruisce la casa: si aspetta un attimo mentre si scrive un numero o si sceglie un colore
+  useEffect(() => {
+    const t = setTimeout(() => card.current?.setConfig(preview(opts)), 150);
+    return () => clearTimeout(t);
+  }, [opts]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [busy, onClose]);
+
+  const useView = () => {
+    const a = card.current?.angles();
+    if (!a) return;
+    set(a);
+    notify(`Vista iniziale: rotazione ${a.angolo}°, inclinazione ${a.inclinazione}°`);
+  };
+
+  const downloadZip = async () => {
+    const s = slugify(slug);
+    setBusy(true);
+    try {
+      const zip = zipCard(cardBundle(project, s, opts, await fetchCard(), ents.warnings));
+      save(`sp-3d-card-${s}.zip`, zip as Uint8Array<ArrayBuffer>, 'application/zip');
+      notify(`Scaricato «sp-3d-card-${s}.zip»: dentro c'è LEGGIMI.txt con i passaggi per Home Assistant`);
+    } catch (e) {
+      notify('Non riesco a creare lo ZIP: ' + (e as Error).message, true);
+    }
+    setBusy(false);
+  };
+
+  const downloadHouse = () => {
+    const f = houseFile(slugify(slug));
+    save(f, houseJson(project), 'application/json');
+    notify(`Scaricato «${f}»: copialo in /config/www/sp-3d-card/ al posto di quello vecchio e ricarica la pagina`);
+  };
+
+  const copyYaml = async () => {
+    try {
+      await navigator.clipboard.writeText(cardYaml(slugify(slug), opts));
+      notify('YAML copiato: incollalo in una card Manuale della dashboard');
+    } catch {
+      notify('Non riesco a copiare: apri il file .yaml dentro lo ZIP', true);
+    }
+  };
+
+  return (
+    <div className="wizard-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <div className="wizard ha-export">
+        <header>
+          <h2>🧊 Card 3D per Home Assistant</h2>
+          <span className="muted small">casa ruotabile, card sp-3d-card</span>
+          <span style={{ flex: 1 }} />
+          <button className="x" onClick={onClose} disabled={busy}>
+            ✕
+          </button>
+        </header>
+        <div className="body ha-body">
+          <div className="ha-opts">
+            {!nWalls && <p className="warn">Disegna prima la casa: non ci sono muri.</p>}
+            <label className="prop" data-tip="Bassi: si vede dentro le stanze. Sulla card un pulsante li cambia al volo">
+              <span>Muri</span>
+              <select value={opts.muri} onChange={(e) => set({ muri: e.target.value as CardOptions['muri'] })}>
+                <option value="bassi">Bassi</option>
+                <option value="alti">Alti</option>
+              </select>
+            </label>
+            <label className="prop" data-tip="Giorno/notte: la casa si scurisce dopo il tramonto (segue sun.sun)">
+              <span>Aspetto</span>
+              <select value={opts.aspetto} onChange={(e) => set({ aspetto: e.target.value as CardOptions['aspetto'] })}>
+                <option value="chiara">☀ Sempre chiara</option>
+                <option value="giorno_notte">🌙 Giorno/notte</option>
+              </select>
+            </label>
+            <label className="check" data-tip="Senza mobili la card è più leggera">
+              <input type="checkbox" checked={opts.mobili} onChange={(e) => set({ mobili: e.target.checked })} /> Mobili
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={opts.nomi} onChange={(e) => set({ nomi: e.target.checked })} /> Nomi delle stanze
+            </label>
+            <label className="prop" data-tip="Secondi senza tocchi prima di tornare alla vista iniziale. 0 = mai">
+              <span>Ritorno (s)</span>
+              <input type="number" min={0} max={3600} step={10} value={opts.ritorno} onChange={(e) => set({ ritorno: Math.max(0, Math.min(3600, +e.target.value || 0)) })} />
+            </label>
+            <label className="prop" data-tip="Risoluzione massima. Se il tablet è lento scegli 1 o meno">
+              <span>Risoluzione</span>
+              <select value={opts.risoluzione} onChange={(e) => set({ risoluzione: +e.target.value })}>
+                {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => (
+                  <option key={r} value={r}>
+                    {String(r).replace('.', ',')}
+                    {r === 0.5 ? ' · più veloce' : r === DEFAULTS.risoluzione ? ' · consigliata' : r === 2 ? ' · più nitida' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="check" data-tip="Senza spunta la card usa lo sfondo del tema di Home Assistant">
+              <input type="checkbox" checked={!!opts.sfondo} onChange={(e) => set({ sfondo: e.target.checked ? '#1c1f24' : undefined })} /> Colore di sfondo
+              {opts.sfondo && <input type="color" aria-label="Colore di sfondo" value={opts.sfondo} onChange={(e) => set({ sfondo: e.target.value })} />}
+            </label>
+            <div className="row ha-angles">
+              <span className="muted small">
+                Vista iniziale: rotazione {opts.angolo}° · inclinazione {opts.inclinazione}°
+              </span>
+              <button className="small" disabled={!nWalls} onClick={useView} data-tip="Gira la casa nell'anteprima, poi premi qui: la card partirà da questa vista">
+                📌 Usa questa vista come iniziale
+              </button>
+              <button className="small" onClick={() => set({ angolo: DEFAULTS.angolo, inclinazione: DEFAULTS.inclinazione })} data-tip="Torna alla vista di partenza">
+                ↺ Reimposta
+              </button>
+            </div>
+            <label className="prop" data-tip="Nome del file della casa in /config/www/sp-3d-card/. Le opzioni sono ricordate per ogni nome">
+              <span>Nome casa</span>
+              <input value={slug} onChange={(e) => setSlug(e.target.value)} onBlur={commitSlug} />
+            </label>
+            <p className="muted small" style={{ margin: 0 }}>
+              → <code>/local/sp-3d-card/{houseFile(slugify(slug))}</code>
+            </p>
+
+            <span className="muted small">Entità collegate</span>
+            <ul className="ha-ents">
+              <li>💡 {ents.lights.length} luci</li>
+              <li>🌡 {ents.sensors.length} sensori</li>
+              <li>🚪 {ents.contacts.length} porte/finestre con sensore</li>
+              <li>📹 {ents.cameras.length} telecamere</li>
+            </ul>
+            {!ents.lights.length && !ents.sensors.length && <p className="warn small">Nessuna luce o sensore: aggiungili con 💡 Luce e 🌡 Sensore nella barra «Disegna» e scrivi la loro entità.</p>}
+            {ents.warnings.map((w) => (
+              <p key={w} className="warn small">
+                {w}
+              </p>
+            ))}
+            <div className="row">
+              <button className="primary" disabled={!nWalls || busy} onClick={downloadZip} data-tip="Card, casa, YAML e istruzioni: serve per la prima installazione">
+                {busy ? '⏳ Creo…' : '⬇ Scarica ZIP'}
+              </button>
+              <button disabled={!nWalls || busy} onClick={downloadHouse} data-tip="Solo il file della casa: basta questo quando cambi mobili, muri o entità">
+                ⬇ Scarica solo la casa
+              </button>
+              <button disabled={!nWalls} onClick={copyYaml} data-tip="Copia la configurazione della card da incollare in Home Assistant">
+                📋 Copia YAML
+              </button>
+            </div>
+          </div>
+          <div className="ha-preview">
+            <div className="row ha-pages">
+              <button className="small" disabled={!ents.lights.length} onClick={() => home.current?.lights()}>
+                💡 Luci
+              </button>
+              <button className="small" disabled={!ents.contacts.length && !ents.sensors.some((s) => s.kind === 'door' || s.kind === 'window')} onClick={() => home.current?.doors()}>
+                🚪 Porte
+              </button>
+              {opts.aspetto === 'giorno_notte' && (
+                <button className="small" onClick={() => home.current?.night()}>
+                  🌙 Giorno/notte
+                </button>
+              )}
+            </div>
+            <div className="ha-card3d" ref={host} />
+            <p className="muted small" style={{ margin: 0 }}>
+              {note || 'Prova con stati finti: trascina per girare, tocca una stanza per entrarci, toccala di nuovo (o tienila premuta) per le sue luci.'}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

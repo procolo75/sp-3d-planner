@@ -1017,6 +1017,18 @@ button.link {
   background: #1c1f24;
 }
 
+/* anteprima della card 3D: la card riempie il riquadro */
+.ha-card3d {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 420px;
+}
+.ha-card3d sp-3d-card {
+  position: absolute;
+  inset: 0;
+}
+
 /* barra dei menu stile applicazione */
 .menubar {
   display: flex;
