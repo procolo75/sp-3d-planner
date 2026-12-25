@@ -1,11 +1,11 @@
 // Prompt per OpenCode (assistente AI installato su Home Assistant): installa o aggiorna la card al posto dell'utente.
-import { CARD_DIR, cardYaml, houseFile, RESOURCE, type CardOptions } from './bundle';
+import { CARD_DIR, cardLines, houseFile, RESOURCE } from './bundle';
 import { CARD_VERSION } from './config';
 
 /** la card pubblicata: OpenCode può scaricarla da sé */
 const PUBLISHED = 'https://procolo75.github.io/sp-3d-planner/ha/sp-3d-card.js';
 
-export function openCodePrompt(slug: string, o: CardOptions): string {
+export function openCodePrompt(slug: string): string {
   const house = houseFile(slug);
   return `Installa o aggiorna in questo Home Assistant la card «sp-3d-card» versione ${CARD_VERSION}, che mostra la mia casa in 3D. Rispondimi in italiano, con parole semplici.
 
@@ -23,16 +23,14 @@ PASSI
 3. Card: controlla CONFIG/www/${CARD_DIR}/sp-3d-card.js. Se manca o non contiene il testo "${CARD_VERSION}", scaricala da
    ${PUBLISHED}
    in un file temporaneo, controlla che sia JavaScript (non deve iniziare con "<") e che contenga "sp-3d-card", poi mettila al suo posto.
-4. Casa: controlla che ci sia CONFIG/www/${CARD_DIR}/${house} e che sia un JSON valido con "version": 1, "nodes" e "walls". Questo file lo posso creare solo io dal planner: se manca, fermati e chiedimi di copiarlo lì (pulsante «Aggiorna casa» o «Scarica solo la casa»). Non inventarlo e non modificarlo.
+4. Casa: controlla che ci sia CONFIG/www/${CARD_DIR}/${house} e che sia un JSON valido con "version": 1, "nodes" e "walls". Questo file lo posso creare solo io dal planner: se manca, fermati e chiedimi di copiarlo lì (pulsante «Aggiorna Home Assistant» o «Scarica solo la casa»). Non inventarlo e non modificarlo.
 5. Risorsa: deve essercene una sola, di tipo modulo JavaScript (module), con questo indirizzo:
    ${RESOURCE}
    Se ce n'è già una per sp-3d-card.js aggiornane l'indirizzo, altrimenti creala.
 6. Doppioni: cerca sp-3d-card.js in configuration.yaml sotto "frontend: extra_module_url:". Se c'è, la card verrebbe caricata due volte: togli solo quella riga (se la lista resta vuota togli anche "extra_module_url:"), controlla che la configurazione sia valida e chiedimi se riavviare. Fallo solo dopo che la risorsa del passo 5 esiste.
-7. Dashboard: cerca una card "custom:sp-3d-card". Se c'è, sostituisci la sua configurazione con quella qui sotto. Se non c'è, chiedimi in quale dashboard metterla e crea una vista di tipo Pannello che contiene solo questa card. Prima di salvare fai una copia della configurazione della dashboard.
+7. Dashboard: cerca una card "custom:sp-3d-card". Se c'è, sostituisci la sua configurazione con le due righe qui sotto: stile, muri, vista e le altre opzioni sono già dentro il file della casa, e se restassero scritte nella dashboard vincerebbero su quelle. Dimmi quali righe togli. Se non c'è, chiedimi in quale dashboard metterla e crea una vista di tipo Pannello che contiene solo questa card. Prima di salvare fai una copia della configurazione della dashboard.
 
-${cardYaml(slug, o)
-  .trimEnd()
-  .split('\n')
+${cardLines(slug)
   .map((l) => '   ' + l)
   .join('\n')}
 

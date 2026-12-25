@@ -65,6 +65,20 @@ const TILTS: [string, number][] = [
   ['Dall\'alto', 88],
 ];
 
+/** cosa ha cambiato «Aggiorna Home Assistant» */
+interface Done {
+  /** la casa o le opzioni erano diverse */
+  house: boolean;
+  /** il file della casa non c'era ancora: forse il nome non è quello usato nella card */
+  created: boolean;
+  /** copiata una card nuova: va cambiato l'indirizzo della risorsa */
+  card: boolean;
+  /** si arriva da una card che teneva le opzioni nella dashboard */
+  oldYaml: boolean;
+}
+/** prima versione che legge le opzioni dal file della casa */
+const OPTIONS_IN_FILE = '0.5.0';
+
 const preview = (o: CardOptions) => ({ ...o, altezza: '100%' });
 
 export default function HaCardDialog({ onClose }: { onClose: () => void }) {
@@ -76,8 +90,8 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState('');
   /** cartella sp-3d-card di Home Assistant, montata con Samba (undefined = la sto ancora cercando) */
   const [folder, setFolder] = useState<Awaited<ReturnType<typeof savedFolder>> | undefined>(undefined);
-  /** esito di «Aggiorna card»: resta scritto, perché poi c'è un passaggio da fare in Home Assistant */
-  const [cardDone, setCardDone] = useState<'' | 'new' | 'same'>('');
+  /** esito di «Aggiorna Home Assistant»: resta scritto, con i passaggi da fare là */
+  const [done, setDone] = useState<Done | null>(null);
   /** versione della card in Home Assistant: undefined = da controllare, null = non riconosciuta */
   const [installed, setInstalled] = useState<string | null | undefined>(undefined);
   useEffect(() => {
@@ -171,8 +185,8 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
 
   const downloadHouse = () => {
     const f = houseFile(slugify(slug));
-    save(f, houseJson(project), 'application/json');
-    notify(`Scaricato «${f}»: copialo in /config/www/sp-3d-card/ al posto di quello vecchio e ricarica la pagina`);
+    save(f, houseJson(project, opts), 'application/json');
+    notify(`Scaricato «${f}» (casa e opzioni): copialo in /config/www/sp-3d-card/ al posto di quello vecchio e ricarica la pagina`);
   };
 
   /** cartella di Home Assistant con il permesso di scrivere (null = scelta annullata). `ask` = scegline un'altra */
@@ -195,23 +209,20 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
     setBusy(false);
   };
 
-  const updateHouse = () =>
+  /** casa, opzioni e, se è più vecchia, anche la card */
+  const updateAll = () =>
     inHa(async () => {
-      const f = houseFile(slugify(slug));
+      setDone(null);
       const dir = await openFolder();
       if (!dir) return;
-      const { created, same } = await writeFile(dir, f, houseJson(project));
-      if (created) notify(`«${f}» copiato in Home Assistant, ma prima non c'era: controlla che nella card ci sia file: /local/sp-3d-card/${f}`, true);
-      else notify(same ? `La casa in Home Assistant è già uguale a questa («${f}»)` : `Casa aggiornata («${f}»): ricarica la pagina della dashboard per vedere le modifiche`);
-    });
-
-  const updateCard = () =>
-    inHa(async () => {
-      const dir = await openFolder();
-      if (!dir) return;
-      const { same } = await writeFile(dir, SCRIPT, await fetchCard());
-      setCardDone(same ? 'same' : 'new');
-      setInstalled(CARD_VERSION);
+      const script = await fetchCard();
+      const before = cardVersion(await readCard(dir)) ?? null;
+      const house = await writeFile(dir, houseFile(slugify(slug)), houseJson(project, opts));
+      // una card più nuova di questo planner (pagina rimasta aperta) non si sostituisce
+      const newer = !!before && compareVersions(before, CARD_VERSION) > 0;
+      const card = !newer && !(await writeFile(dir, SCRIPT, script)).same;
+      setInstalled(newer ? before : CARD_VERSION);
+      setDone({ house: !house.same, created: house.created, card, oldYaml: card && (!before || compareVersions(before, OPTIONS_IN_FILE) < 0) });
     });
 
   const checkCard = () =>
@@ -232,7 +243,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
     inHa(async () => {
       const dir = await openFolder(true);
       if (!dir) return;
-      setCardDone('');
+      setDone(null);
       setInstalled(cardVersion(await readCard(dir)) ?? null);
       notify('Cartella di Home Assistant cambiata');
     });
@@ -250,7 +261,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
 
   const copyPrompt = async () => {
     try {
-      await navigator.clipboard.writeText(openCodePrompt(slugify(slug), opts));
+      await navigator.clipboard.writeText(openCodePrompt(slugify(slug)));
       notify('Prompt copiato: incollalo in OpenCode su Home Assistant');
     } catch {
       notify('Non riesco a copiare: apri PROMPT-OPENCODE.txt dentro lo ZIP', true);
@@ -280,6 +291,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
         <div className="body ha-body">
           <div className="ha-opts">
             {!nWalls && <p className="warn">Disegna prima la casa: non ci sono muri.</p>}
+            <h3 className="ha-step">1 · Scegli come si vede</h3>
             <label className="prop" data-tip="Normale è il più leggero. Realistico e Tramonto hanno sole, ombre morbide, parquet e piastrelle. Plastico, Disegno e Blueprint sono come nella vista 3D">
               <span>Stile</span>
               <select value={opts.stile} onChange={(e) => set({ stile: e.target.value as CardStyle })}>
@@ -379,113 +391,141 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                 {w}
               </p>
             ))}
-            <b className="ha-when">Prima installazione</b>
-            <div className="row">
-              <button className="primary" disabled={!nWalls || busy} onClick={downloadZip} data-tip="Card, casa, YAML e istruzioni">
-                {busy ? '⏳ Un attimo…' : '⬇ Scarica ZIP'}
-              </button>
-            </div>
 
-            <b className="ha-when">Card già installata: cosa hai cambiato?</b>
-            <dl className="ha-updates">
-              <dt>Mobili, muri, colori, stanze, luci, sensori, porte, telecamere</dt>
-              <dd>
-                {supportsFolder() && (
-                  <button disabled={!nWalls || busy || folder === undefined} onClick={updateHouse} data-tip="Scrive solo il file della casa nella cartella di Home Assistant collegata al computer">
-                    🏠 Aggiorna casa
-                  </button>
-                )}
-                <button className="small" disabled={!nWalls || busy} onClick={downloadHouse} data-tip="Il solo file della casa, da copiare a mano">
-                  ⬇ Scarica solo la casa
-                </button>
-              </dd>
-              <dt>Opzioni qui sopra: stile, ombre, muri bassi/alti, vista iniziale, sfondo…</dt>
-              <dd>
-                <button disabled={!nWalls} onClick={copyYaml} data-tip="Copia la configurazione, da incollare nella card al posto di quella vecchia">
-                  📋 Copia YAML
-                </button>
-                <span className="muted small">e incollalo nella card</span>
-              </dd>
-              <dt>
-                Niente, ma è uscita una nuova versione della card
-                <div className={'ha-version' + (age === 0 ? ' ok' : age !== undefined && age < 0 ? ' old' : '')} role="status">
-                  {installed === undefined
-                    ? `Disponibile: ${CARD_VERSION}`
-                    : installed === null
-                      ? `Installata: versione non riconosciuta · disponibile: ${CARD_VERSION}`
-                      : age === 0
-                        ? `✅ Installata: ${installed}, è l'ultima`
-                        : age! < 0
-                          ? `⚠️ Installata: ${installed} · disponibile: ${CARD_VERSION}`
-                          : `Installata: ${installed}, più nuova di questa (${CARD_VERSION}): ricarica il planner`}
-                </div>
-              </dt>
-              <dd>
-                {supportsFolder() ? (
-                  <button disabled={busy || folder === undefined} onClick={updateCard} data-tip="Scrive solo il programma della card (sp-3d-card.js) nella cartella di Home Assistant. La casa e le opzioni restano come sono">
-                    🧩 Aggiorna card
-                  </button>
-                ) : (
-                  <span className="muted small">riscarica lo ZIP e ricopia la cartella</span>
-                )}
-                {supportsFolder() && installed === undefined && (
-                  <button className="small" disabled={busy || folder === undefined} onClick={checkCard} data-tip="Legge la versione della card nella cartella di Home Assistant, senza modificare niente">
-                    🔍 Controlla versione
-                  </button>
-                )}
-              </dd>
-            </dl>
-            <b className="ha-when">Hai OpenCode su Home Assistant?</b>
-            <div className="row">
-              <button disabled={!nWalls} onClick={copyPrompt} data-tip="Un testo da incollare in OpenCode: scarica la card, mette a posto la risorsa e aggiorna la dashboard con le opzioni scelte qui">
-                🤖 Copia prompt per OpenCode
-              </button>
-            </div>
-            <p className="muted small" style={{ margin: 0 }}>
-              Fa lui card, risorsa e opzioni. Prima metti in Home Assistant la casa: solo quella deve arrivare da qui.
-            </p>
-            {cardDone && (
-              <div className="ha-done">
-                {cardDone === 'new' ? <b>✅ Card {CARD_VERSION} copiata. Manca un passaggio:</b> : <b>La card in Home Assistant è già la {CARD_VERSION}. Se vedi ancora quella vecchia:</b>}
-                <span>
-                  in Home Assistant apri <i>Impostazioni → Dashboard → ⋮ → Risorse</i>, tocca <code>sp-3d-card.js</code>, metti questo indirizzo e ricarica la pagina.
-                </span>
-                <code>{RESOURCE}</code>
-                <button className="small" onClick={copyResource}>
-                  📋 Copia indirizzo
-                </button>
-              </div>
-            )}
+            <h3 className="ha-step">2 · Porta in Home Assistant</h3>
             {supportsFolder() ? (
               <>
-                {folder && (
-                  <div className="row">
-                    <button className="small" disabled={busy} onClick={changeFolder} data-tip="Scegli un'altra cartella sp-3d-card di Home Assistant">
-                      📁 Cambia cartella
-                    </button>
-                  </div>
-                )}
-                <details className="ha-help" key={String(!!folder)} open={folder === null}>
-                  <summary>Come collegare la cartella di Home Assistant</summary>
-                  <ol>
-                    <li>
-                      In Home Assistant installa <b>Samba share</b> dal negozio dei componenti aggiuntivi (nelle versioni recenti «App»), in <i>Configurazione</i> scegli utente e password, salva e premi <i>Avvia</i>. Si fa una volta sola.
-                    </li>
-                    <li>
-                      Sul Mac: Finder → <i>Vai → Connessione al server</i> (⌘K), scrivi <code>smb://indirizzo-di-HA</code>, entra con l'utente di Samba e scegli <b>config</b>. Su Windows: in Esplora file scrivi <code>\\indirizzo-di-HA\config</code>.
-                    </li>
-                    <li>
-                      Premi <b>🏠 Aggiorna casa</b> o <b>🧩 Aggiorna card</b> e scegli la cartella <b>config → www → sp-3d-card</b> (sul Mac: ⌘⇧G e <code>/Volumes/config/www/sp-3d-card</code>), poi consenti la modifica.
-                    </li>
-                  </ol>
-                  <p>La cartella viene ricordata, ma dopo un riavvio del Mac «config» va ricollegata (punto 2).</p>
-                </details>
+                <button className="primary ha-go" disabled={!nWalls || busy || folder === undefined} onClick={updateAll} data-tip="Scrive nella cartella sp-3d-card di Home Assistant collegata al computer">
+                  {busy ? '⏳ Un attimo…' : '🔄 Aggiorna Home Assistant'}
+                </button>
+                <p className="muted small">Porta tutto: casa, luci e sensori, opzioni scelte qui sopra e, se è uscita, la nuova versione della card.</p>
+                <div className={'small ha-version' + (age === 0 ? ' ok' : age !== undefined && age < 0 ? ' old' : '')} role="status">
+                  {installed === undefined ? (
+                    folder && (
+                      <button className="small" disabled={busy} onClick={checkCard} data-tip="Legge la versione della card in Home Assistant, senza modificare niente">
+                        🔍 Controlla versione installata
+                      </button>
+                    )
+                  ) : installed === null ? (
+                    `Card installata: versione non riconosciuta · disponibile: ${CARD_VERSION}`
+                  ) : age === 0 ? (
+                    `✅ Card installata: ${installed}, è l'ultima`
+                  ) : age! < 0 ? (
+                    `⚠️ Card installata: ${installed} · disponibile: ${CARD_VERSION}`
+                  ) : (
+                    `Card installata: ${installed}, più nuova di questa (${CARD_VERSION}): ricarica il planner`
+                  )}
+                </div>
               </>
             ) : (
-              <p className="muted small" style={{ margin: 0 }}>
-                L'aggiornamento con un clic funziona solo con Chrome o Edge sul computer.
-              </p>
+              <p className="warn small">L'aggiornamento con un clic funziona solo con Chrome o Edge sul computer. Qui puoi copiare i file a mano.</p>
             )}
+            {done && (
+              <div className="ha-done">
+                <b>{done.house || done.card ? '✅ Copiato. Adesso in Home Assistant:' : '✅ Era già tutto aggiornato. Se vedi ancora la casa vecchia:'}</b>
+                <ol>
+                  {done.card && (
+                    <li>
+                      È arrivata la card {CARD_VERSION}: in <i>Impostazioni → Dashboard → ⋮ → Risorse</i> tocca <code>sp-3d-card.js</code> e metti questo indirizzo: <code>{RESOURCE}</code>{' '}
+                      <button className="small" onClick={copyResource}>
+                        📋 Copia indirizzo
+                      </button>
+                    </li>
+                  )}
+                  {done.oldYaml && (
+                    <li>
+                      Solo questa volta: modifica la card nella dashboard, <i>Mostra editor di codice</i>, e sostituisci tutto con lo YAML nuovo. Da adesso le opzioni arrivano da qui.{' '}
+                      <button className="small" onClick={copyYaml}>
+                        📋 Copia YAML
+                      </button>
+                    </li>
+                  )}
+                  {done.created && (
+                    <li>
+                      «{houseFile(slugify(slug))}» prima non c'era: controlla che nella card ci sia <code>file: /local/sp-3d-card/{houseFile(slugify(slug))}</code>
+                    </li>
+                  )}
+                  <li>Ricarica la pagina della dashboard. Sul tablet chiudi del tutto l'app e riaprila.</li>
+                </ol>
+              </div>
+            )}
+
+            <h3 className="ha-step">Ti serve altro?</h3>
+            <details className="ha-help" key={'i' + (folder === null)} open={folder === null}>
+              <summary>🆕 Prima installazione</summary>
+              <ol>
+                <li>
+                  Scarica lo ZIP e copia la cartella <b>sp-3d-card</b> in <code>/config/www/</code> di Home Assistant.
+                  <button className="small" disabled={!nWalls || busy} onClick={downloadZip} data-tip="Card, casa con le opzioni, YAML e istruzioni">
+                    ⬇ Scarica ZIP
+                  </button>
+                </li>
+                <li>
+                  <i>Impostazioni → Dashboard → ⋮ → Risorse → Aggiungi</i>, tipo <b>Modulo JavaScript</b>, con questo indirizzo.
+                  <button className="small" onClick={copyResource}>
+                    📋 Copia indirizzo
+                  </button>
+                </li>
+                <li>
+                  In una vista di tipo <b>Pannello</b>: <i>Aggiungi card → Manuale</i> e incolla lo YAML.
+                  <button className="small" disabled={!nWalls} onClick={copyYaml}>
+                    📋 Copia YAML
+                  </button>
+                </li>
+              </ol>
+              <p>Si fa una volta sola: poi basta 🔄 Aggiorna Home Assistant.</p>
+            </details>
+            {supportsFolder() && (
+              <details className="ha-help">
+                <summary>📁 Collegare la cartella di Home Assistant</summary>
+                <ol>
+                  <li>
+                    In Home Assistant installa <b>Samba share</b> dal negozio dei componenti aggiuntivi (nelle versioni recenti «App»), in <i>Configurazione</i> scegli utente e password, salva e premi <i>Avvia</i>. Si fa una volta sola.
+                  </li>
+                  <li>
+                    Sul Mac: Finder → <i>Vai → Connessione al server</i> (⌘K), scrivi <code>smb://indirizzo-di-HA</code>, entra con l'utente di Samba e scegli <b>config</b>. Su Windows: in Esplora file scrivi <code>\\indirizzo-di-HA\config</code>.
+                  </li>
+                  <li>
+                    Premi <b>🔄 Aggiorna Home Assistant</b> e scegli la cartella <b>config → www → sp-3d-card</b> (sul Mac: ⌘⇧G e <code>/Volumes/config/www/sp-3d-card</code>), poi consenti la modifica.
+                  </li>
+                </ol>
+                <p>La cartella viene ricordata, ma dopo un riavvio del Mac «config» va ricollegata (punto 2).</p>
+                {folder && (
+                  <button className="small" disabled={busy} onClick={changeFolder} data-tip="Scegli un'altra cartella sp-3d-card di Home Assistant">
+                    📁 Cambia cartella
+                  </button>
+                )}
+              </details>
+            )}
+            <details className="ha-help">
+              <summary>❓ Ho cambiato un'opzione ma non si vede</summary>
+              <p>
+                Se nella card della dashboard ci sono righe come <code>stile:</code>, <code>muri:</code> o <code>angolo:</code>, vincono su quelle scelte qui. Lascia solo <code>type</code> e <code>file</code>: sostituisci tutto con questo YAML.
+              </p>
+              <button className="small" disabled={!nWalls} onClick={copyYaml}>
+                📋 Copia YAML
+              </button>
+              <p>Stile e ombre cambiati con i pulsanti sulla card valgono solo su quel dispositivo, finché non li cambi da qui.</p>
+            </details>
+            <details className="ha-help">
+              <summary>✋ Copiare a mano, senza cartella collegata</summary>
+              <p>
+                Scarica la casa (con le opzioni) e mettila in <code>/config/www/sp-3d-card/</code> al posto di quella vecchia. Per una nuova versione della card ricopia tutta la cartella dello ZIP.
+              </p>
+              <button className="small" disabled={!nWalls || busy} onClick={downloadHouse}>
+                ⬇ Scarica solo la casa
+              </button>{' '}
+              <button className="small" disabled={!nWalls || busy} onClick={downloadZip}>
+                ⬇ Scarica ZIP
+              </button>
+            </details>
+            <details className="ha-help">
+              <summary>🤖 Farlo fare a OpenCode</summary>
+              <p>Se su Home Assistant hai OpenCode, questo testo gli fa sistemare card, risorsa e dashboard. La casa deve essere già in Home Assistant.</p>
+              <button className="small" disabled={!nWalls} onClick={copyPrompt}>
+                🤖 Copia prompt per OpenCode
+              </button>
+            </details>
           </div>
           <div className="ha-preview">
             <div className="row ha-pages">

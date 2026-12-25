@@ -1047,40 +1047,38 @@ button.link {
   font-weight: 600;
 }
 
-/* card 3D: quale pulsante usare in base a cosa è cambiato */
-.ha-when {
-  font-size: 13px;
-  margin-top: 6px;
-}
-.ha-updates {
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.ha-updates dt {
-  padding: 8px 10px 0;
-  font-size: 12px;
-}
-.ha-updates dd {
-  margin: 0;
-  padding: 6px 10px 8px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-.ha-updates dd + dt {
+/* card 3D: i due passi della finestra e l'esito dell'aggiornamento */
+.ha-step {
+  margin: 10px 0 0;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.ha-step:first-child {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ha-go {
+  padding: 10px;
+  font-size: 14px;
+}
+.ha-opts p {
+  margin: 0;
 }
 .ha-done {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
   padding: 8px 10px;
   border-radius: 8px;
   background: #e6f4ea;
   font-size: 12px;
+}
+.ha-done ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.ha-done li + li,
+.ha-help li + li {
+  margin-top: 6px;
 }
 .ha-done code {
   overflow-wrap: anywhere;
@@ -1094,6 +1092,15 @@ button.link {
 }
 .ha-help summary {
   cursor: pointer;
+  font-size: 13px;
+  color: var(--text, inherit);
+}
+.ha-help p {
+  margin: 6px 0;
+}
+.ha-help li button {
+  display: block;
+  margin-top: 4px;
 }
 .ha-help ol {
   margin: 6px 0;

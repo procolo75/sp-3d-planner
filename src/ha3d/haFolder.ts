@@ -1,4 +1,4 @@
-// «Aggiorna casa» e «Aggiorna card»: scrivono direttamente nella cartella sp-3d-card di Home Assistant, montata sul
+// «Aggiorna Home Assistant»: scrive direttamente nella cartella sp-3d-card di Home Assistant, montata sul
 // computer con Samba. Usa la File System Access API (solo Chrome/Edge): la cartella si sceglie una volta e viene ricordata.
 import { get, set } from 'idb-keyval';
 import { CARD_DIR } from './bundle';

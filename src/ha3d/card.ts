@@ -4,7 +4,7 @@ import { resolveTap } from '../ha/tap';
 import { derive } from '../model/derived';
 import { pointInPolygon } from '../model/geom';
 import type { Project, TapAction } from '../model/types';
-import { CARD_VERSION, clampElevation, DEFAULTS, type CardConfig } from './config';
+import { CARD_VERSION, clampElevation, DEFAULTS, fileOptions, type CardConfig } from './config';
 import type { HouseRoom } from './house';
 import { isCardStyle, LOOKS, lookOf, rememberedLook, type CardStyle, type LiveLook } from './looks';
 import { lampState, openAmount, runTap, sensorText, type Hass, type HassEntity } from './states';
@@ -46,7 +46,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit;-webkit-tap-highlight-
 .styles[hidden]{display:none}
 .styles button{min-height:44px;padding:0 16px;border-radius:9px;background:none;color:#fff;font-size:15px;text-align:left;flex:none}
 .styles .on{background:#2563b8}
-.styles small{padding:4px 16px;color:#aeb6c1;font-size:12px}
+.styles small{white-space:pre-line;padding:4px 16px;color:#aeb6c1;font-size:12px}
 .fps{position:absolute;left:10px;bottom:10px;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.7);color:#7dff9b;font:13px/1.3 monospace;pointer-events:none}
 .msg{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--primary-text-color,#e6e8eb);font-size:16px;line-height:1.45;white-space:pre-line}
 .msg:empty{display:none}
@@ -94,6 +94,9 @@ export class Sp3dCard extends HTMLElement {
   private fps: HTMLDivElement;
   private shadowBtn: HTMLButtonElement;
   private menu: HTMLDivElement;
+  private info: HTMLElement;
+  /** opzioni lette dal file della casa */
+  private fromFile: CardConfig = {};
   /** stile e ombre scelti dai pulsanti, al posto di quelli della configurazione */
   private live?: LiveLook;
   /** configurazione con cui è stata costruita la casa che si vede */
@@ -137,7 +140,8 @@ export class Sp3dCard extends HTMLElement {
       this.menu.append(b);
     }
     // la versione che sta girando su questo dispositivo: può essere più vecchia del file copiato, per colpa della cache
-    this.menu.insertAdjacentHTML('beforeend', `<small>card ${CARD_VERSION}</small>`);
+    this.info = document.createElement('small');
+    this.menu.append(this.info);
     sh.querySelector('.style')!.addEventListener('click', () => (this.menu.hidden = !this.menu.hidden));
     // toccando la casa l'elenco si chiude
     sh.querySelector('.view')!.addEventListener('pointerdown', () => (this.menu.hidden = true), true);
@@ -264,6 +268,9 @@ export class Sp3dCard extends HTMLElement {
       const p = readProject(await r.json());
       if (id !== this.loadId) return;
       this.project = p;
+      this.fromFile = fileOptions(p);
+      // ora si conoscono stile e ombre di partenza: si può decidere se vale ancora la scelta fatta su questo dispositivo
+      this.live = this.remembered();
       if (this.isConnected) this.build();
     } catch (e) {
       if (id === this.loadId) this.say('Non riesco a caricare la casa.\n' + (e as Error).message);
@@ -276,15 +283,20 @@ export class Sp3dCard extends HTMLElement {
 
   // --- stile e ombre dai pulsanti ---
 
+  /** opzioni in uso: quelle scritte nella dashboard vincono su quelle del file della casa */
+  private get conf(): CardConfig {
+    return { ...this.fromFile, ...this.config };
+  }
   private base(): LiveLook {
-    return { stile: isCardStyle(this.config.stile) ? this.config.stile : DEFAULTS.stile, ombre: this.config.ombre !== false };
+    const c = this.conf;
+    return { stile: isCardStyle(c.stile) ? c.stile : DEFAULTS.stile, ombre: c.ombre !== false };
   }
   /** stile e ombre che si vedono */
   look(): LiveLook {
     return this.live ?? this.base();
   }
   private signature() {
-    return JSON.stringify({ ...this.config, ...this.look() });
+    return JSON.stringify({ ...this.conf, ...this.look() });
   }
   private remembered() {
     // solo in Home Assistant (con un file): nelle prove decide sempre la configurazione
@@ -315,7 +327,7 @@ export class Sp3dCard extends HTMLElement {
     this.view = undefined;
     const p = this.project;
     if (!p) return;
-    const c = this.config;
+    const c = this.conf;
     const look = this.look();
     this.built = this.signature();
     const bg = c.sfondo ?? lookOf(look.stile).bg;
@@ -326,6 +338,9 @@ export class Sp3dCard extends HTMLElement {
     this.shadowBtn.classList.toggle('on', look.ombre);
     this.shadowBtn.setAttribute('aria-pressed', String(look.ombre));
     for (const b of this.menu.children) b.classList.toggle('on', (b as HTMLElement).dataset.k === look.stile);
+    // righe della dashboard che coprono una scelta diversa del planner: senza dirlo sembrerebbe che l'aggiornamento non funzioni
+    const over = (Object.keys(this.fromFile) as (keyof CardConfig)[]).filter((k) => this.config[k] !== undefined && this.config[k] !== this.fromFile[k]);
+    this.info.textContent = `card ${CARD_VERSION}` + (over.length ? `\nfissate nella dashboard:\n${over.join(', ')}` : '');
     try {
       this.view = new HouseView(
         this.shadowRoot!.querySelector<HTMLElement>('.view')!,
@@ -394,7 +409,7 @@ export class Sp3dCard extends HTMLElement {
       return el;
     };
 
-    if (this.config.nomi !== false)
+    if (this.conf.nomi !== false)
       for (const r of view.house.rooms) {
         const l = der.roomLabel.get(r.key);
         if (!l?.name) continue;
@@ -431,7 +446,7 @@ export class Sp3dCard extends HTMLElement {
         const a = openAmount(e);
         if (a !== undefined) view.setContact(o.haEntity!, a, this.first);
       });
-    if (this.config.aspetto === 'giorno_notte') on('sun.sun', (e) => view.setDay(e?.state !== 'below_horizon', this.first));
+    if (this.conf.aspetto === 'giorno_notte') on('sun.sun', (e) => view.setDay(e?.state !== 'below_horizon', this.first));
     view.setMarkers(markers);
     this.sync();
   }

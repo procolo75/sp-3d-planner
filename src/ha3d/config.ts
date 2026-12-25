@@ -3,7 +3,7 @@
 import type { CardStyle } from './looks';
 
 /** da aumentare a ogni modifica della card: finisce in ?v=… nella risorsa di Home Assistant, che altrimenti tiene la vecchia in cache */
-export const CARD_VERSION = '0.4.1';
+export const CARD_VERSION = '0.5.0';
 
 export interface CardConfig {
   type?: string;
@@ -48,6 +48,14 @@ export const DEFAULTS = {
   mobili: true,
   nomi: true,
 } as const;
+
+/** opzioni che il planner scrive nel file della casa (`card`): così arrivano in Home Assistant insieme ai mobili */
+export function fileOptions(raw: unknown): CardConfig {
+  const c = (raw as { card?: unknown } | null)?.card;
+  if (!c || typeof c !== 'object') return {};
+  const keys = [...Object.keys(DEFAULTS), 'sfondo'];
+  return Object.fromEntries(Object.entries(c).filter(([k, v]) => keys.includes(k) && v !== null)) as CardConfig;
+}
 
 /** inclinazione accettata dalla card (gradi) */
 export const clampElevation = (deg: number) => Math.max(10, Math.min(88, deg));

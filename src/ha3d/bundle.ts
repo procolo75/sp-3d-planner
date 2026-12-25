@@ -44,15 +44,21 @@ export const RESOURCE = `${LOCAL}sp-3d-card.js?v=${CARD_VERSION}`;
 /** nome del file della casa */
 export const houseFile = (slug: string) => `${slug}.sp3d.json`;
 
-/** il progetto senza l'immagine della pianta: pesa e alla card non serve. Non modifica l'originale. */
-export const houseJson = (p: Project) => JSON.stringify({ ...p, background: undefined });
+/** il progetto con le opzioni della card e senza l'immagine della pianta: pesa e alla card non serve. Non modifica l'originale. */
+export const houseJson = (p: Project, o: CardOptions) => JSON.stringify({ ...p, background: undefined, card: o });
 
-/** configurazione da incollare in una card Manuale: tutte le opzioni, così si vede cosa si può cambiare e niente resta sottinteso */
+/** le sole righe che servono nella dashboard: il resto è nel file della casa */
+export const cardLines = (slug: string) => ['type: custom:sp-3d-card', `file: ${LOCAL}${houseFile(slug)}`];
+
+/**
+ * configurazione da incollare in una card Manuale. Le opzioni ci sono tutte ma come commento: scritte davvero
+ * vincerebbero su quelle del file della casa e «Aggiorna Home Assistant» non le cambierebbe più.
+ */
 export function cardYaml(slug: string, o: CardOptions): string {
-  const lines = ['type: custom:sp-3d-card', `file: ${LOCAL}${houseFile(slug)}`];
-  for (const k of KEYS) lines.push(`${k}: ${o[k]}`);
+  const lines = [...cardLines(slug), '', '# Le opzioni arrivano dal planner con «Aggiorna Home Assistant»: qui non serve scriverle.', '# Per fissarne una solo in questa dashboard togli # davanti alla riga.'];
+  for (const k of KEYS) lines.push(`# ${k}: ${o[k]}`);
   // tra apici: per lo YAML quello che segue # è un commento
-  lines.push(o.sfondo ? `sfondo: '${o.sfondo}'` : "# sfondo: '#1c1f24'   (senza questa riga vale quello dello stile o del tema)");
+  lines.push(`# sfondo: '${o.sfondo ?? '#1c1f24'}'`);
   return lines.join('\n') + '\n';
 }
 
@@ -72,9 +78,9 @@ export function compareVersions(a: string, b: string): number {
 export function cardBundle(p: Project, slug: string, o: CardOptions, script: string, warnings: string[] = []): Record<string, string> {
   return {
     [`${CARD_DIR}/sp-3d-card.js`]: script,
-    [`${CARD_DIR}/${houseFile(slug)}`]: houseJson(p),
+    [`${CARD_DIR}/${houseFile(slug)}`]: houseJson(p, o),
     [`${CARD_DIR}/${slug}.yaml`]: cardYaml(slug, o),
-    [`${CARD_DIR}/PROMPT-OPENCODE.txt`]: openCodePrompt(slug, o),
+    [`${CARD_DIR}/PROMPT-OPENCODE.txt`]: openCodePrompt(slug),
     [`${CARD_DIR}/LEGGIMI.txt`]: readme(p, slug, warnings),
   };
 }
@@ -108,9 +114,9 @@ Può fare lui i passi 2 e 3 e gli aggiornamenti: copia la cartella (passo 1), po
 in OpenCode il testo di PROMPT-OPENCODE.txt. Prima di riavviare ti chiede conferma.
 
 STILE E OPZIONI
-Si scrivono nella card (Modifica → Mostra editor di codice), una per riga.
-Sceglierli nel planner cambia solo l'anteprima: poi premi «Copia YAML» e incolla
-tutto nella card al posto di quello che c'è. Quelle che mancano valgono come indicato.
+Si scelgono nel planner e viaggiano dentro ${house}: basta «Aggiorna Home Assistant».
+Nella dashboard bastano le righe type e file. Se ne scrivi altre vincono loro, e il planner
+non le cambia più: utile solo per avere due dashboard diverse. Le opzioni sono:
 
   stile: ${DEFAULTS.stile}        ${Object.keys(LOOKS).join(', ')}
   ombre: ${DEFAULTS.ombre}           false = senza (realistico, tramonto e plastico, più leggero)
@@ -127,27 +133,29 @@ tutto nella card al posto di quello che c'è. Quelle che mancano valgono come in
 
 I pulsanti in alto a destra sulla card cambiano al volo stile, ombre (☀, se lo stile le ha)
 e altezza dei muri. Stile e ombre scelti così restano su quel dispositivo, finché non
-cambi «stile» o «ombre» nella configurazione della card.
+cambi «stile» o «ombre» nel planner.
 
 Se il tablet va a scatti: risoluzione 1, poi ombre: false, poi stile: normale.
 
-QUANDO CAMBI LA CASA (mobili, muri, entità)
-Nel planner premi «Aggiorna casa» (Chrome o Edge, con «config» collegata al computer).
-Oppure a mano: premi «Scarica solo la casa», copia ${house} al posto di quello vecchio:
+QUANDO CAMBI QUALCOSA (casa, opzioni o nuova versione della card)
+Nel planner premi «Aggiorna Home Assistant» (Chrome o Edge, con «config» collegata al
+computer): copia tutto quello che serve. Poi ricarica la pagina della dashboard.
 
-     xattr -c ~/Downloads/${house}
-     cp -X ~/Downloads/${house} /Volumes/config/www/${CARD_DIR}/
-
-e ricarica la pagina. Se il browser lo ha chiamato «${slug}.sp3d (1).json» o simile,
-rinominalo prima in ${house}.
-
-QUANDO ESCE UNA NUOVA VERSIONE DELLA CARD
-Nel planner premi «Aggiorna card» (oppure ricopia tutta la cartella)
-e cambia ?v=… nella risorsa con la nuova versione.
+Solo se il planner ti dice che ha copiato una card nuova, cambia anche l'indirizzo della
+risorsa (Impostazioni → Dashboard → ⋮ → Risorse), che finisce con ?v= e la versione.
 Se in Risorse la card non c'è, è registrata in configuration.yaml, sotto
 frontend: extra_module_url: cambia lì ?v=… e riavvia Home Assistant (oppure togli
 quella riga e aggiungi la risorsa, così in futuro non serve riavviare).
 Sul tablet chiudi del tutto l'app e riaprila.
+
+A mano, senza cartella collegata: premi «Scarica solo la casa» e copia ${house}
+(casa e opzioni) al posto di quello vecchio:
+
+     xattr -c ~/Downloads/${house}
+     cp -X ~/Downloads/${house} /Volumes/config/www/${CARD_DIR}/
+
+Se il browser lo ha chiamato «${slug}.sp3d (1).json» o simile, rinominalo prima in ${house}.
+Per una nuova versione della card ricopia tutta la cartella dello ZIP.
 
 ATTENZIONE
 I file in www si aprono senza password da chiunque raggiunga Home Assistant e ne

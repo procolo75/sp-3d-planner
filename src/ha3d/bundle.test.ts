@@ -2,30 +2,25 @@ import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../model/types';
 import { cardBundle, cardVersion, cardYaml, cleanOptions, compareVersions, houseJson, isCardScript, RESOURCE, zipCard } from './bundle';
-import { CARD_VERSION, DEFAULTS } from './config';
+import { CARD_VERSION, DEFAULTS, fileOptions } from './config';
 import { LOOKS } from './looks';
 import { sampleProject } from './sample';
 
 const withPlan = (): Project => ({ ...sampleProject(), background: { src: 'data:image/png;base64,AAAA' } as unknown as Project['background'] });
 
 describe('YAML della card 3D', () => {
-  it('contiene sempre tutte le opzioni', () => {
-    const y = cardYaml('casa', cleanOptions({})).split('\n');
-    expect(y.slice(0, 2)).toEqual(['type: custom:sp-3d-card', 'file: /local/sp-3d-card/casa.sp3d.json']);
-    for (const [k, v] of Object.entries(DEFAULTS)) expect(y).toContain(`${k}: ${v}`);
-    expect(y.some((l) => l.startsWith('sfondo:'))).toBe(false);
-    expect(y.some((l) => l.startsWith('# sfondo:'))).toBe(true);
+  const active = (y: string) => y.split('\n').filter((l) => l && !l.startsWith('#'));
+  it('attive ci sono solo tipo e file: le opzioni arrivano dal file della casa', () => {
+    expect(active(cardYaml('casa', cleanOptions({ muri: 'alti', sfondo: '#1c1f24' })))).toEqual(['type: custom:sp-3d-card', 'file: /local/sp-3d-card/casa.sp3d.json']);
   });
-  it('scrive i valori scelti, anche false e 0', () => {
-    const y = cardYaml('casa', cleanOptions({ muri: 'alti', aspetto: 'giorno_notte', angolo: 0, inclinazione: 70, ritorno: 0, risoluzione: 0.75, mobili: false, nomi: false })).split('\n');
-    for (const l of ['muri: alti', 'aspetto: giorno_notte', 'angolo: 0', 'inclinazione: 70', 'ritorno: 0', 'risoluzione: 0.75', 'mobili: false', 'nomi: false']) expect(y).toContain(l);
+  it('elenca tutte le opzioni con i valori scelti, come commento', () => {
+    const o = cleanOptions({ stile: 'realistico', ombre: false, angolo: 0, ritorno: 0, sfondo: '#ffffff' });
+    const y = cardYaml('casa', o).split('\n');
+    for (const k of Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]) expect(y).toContain(`# ${k}: ${o[k]}`);
+    expect(y).toContain("# sfondo: '#ffffff'");
   });
-  it('stile e ombre: valori scelti, uno stile sconosciuto torna normale', () => {
-    expect(cardYaml('casa', cleanOptions({ stile: 'realistico', ombre: false }))).toContain('\nstile: realistico\nombre: false\n');
+  it('uno stile sconosciuto torna normale', () => {
     for (const stile of ['boh', 'toString', 3]) expect(cleanOptions({ stile })).toEqual(cleanOptions({}));
-  });
-  it('lo sfondo sta tra apici, altrimenti # sarebbe un commento', () => {
-    expect(cardYaml('casa', cleanOptions({ sfondo: '#1c1f24' }))).toContain("\nsfondo: '#1c1f24'\n");
   });
   it('opzioni salvate rovinate tornano ai valori predefiniti', () => {
     const def = cleanOptions({});
@@ -40,7 +35,8 @@ describe('ZIP della card 3D', () => {
     const text = (f: string) => strFromU8(files['sp-3d-card/' + f]);
     expect(Object.keys(files).sort()).toEqual(['LEGGIMI.txt', 'PROMPT-OPENCODE.txt', 'casa_mia.sp3d.json', 'casa_mia.yaml', 'sp-3d-card.js'].map((f) => 'sp-3d-card/' + f));
     expect(text('sp-3d-card.js')).toBe('/* sp-3d-card è */');
-    expect(text('casa_mia.yaml')).toMatch(/file: \/local\/sp-3d-card\/casa_mia\.sp3d\.json\n[^]*muri: alti\n/);
+    expect(text('casa_mia.yaml')).toContain('file: /local/sp-3d-card/casa_mia.sp3d.json\n');
+    expect(JSON.parse(text('casa_mia.sp3d.json')).card.muri).toBe('alti');
     for (const s of [`/local/sp-3d-card/sp-3d-card.js?v=${CARD_VERSION}`, 'Modulo JavaScript', 'xattr -cr', 'cp -R -X', 'Pannello', 'Luce «x»: manca']) expect(text('LEGGIMI.txt')).toContain(s);
   });
   it('il LEGGIMI spiega ogni opzione e ogni stile', () => {
@@ -49,14 +45,22 @@ describe('ZIP della card 3D', () => {
     for (const s of Object.keys(LOOKS)) expect(txt).toContain(s);
     expect(txt).toContain('extra_module_url');
   });
-  it('il prompt per OpenCode ha file, risorsa e opzioni di questa casa', () => {
-    const txt = cardBundle(withPlan(), 'mare', cleanOptions({ stile: 'realistico', sfondo: '#1c1f24' }), '')['sp-3d-card/PROMPT-OPENCODE.txt'];
-    for (const s of ['www/sp-3d-card/mare.sp3d.json', RESOURCE, '   type: custom:sp-3d-card\n   file: /local/sp-3d-card/mare.sp3d.json\n   stile: realistico\n', "   sfondo: '#1c1f24'", 'Non riavviare', 'Aspetta il mio ok']) expect(txt).toContain(s);
+  it('il prompt per OpenCode ha file e risorsa di questa casa', () => {
+    const txt = cardBundle(withPlan(), 'mare', cleanOptions({}), '')['sp-3d-card/PROMPT-OPENCODE.txt'];
+    for (const s of ['www/sp-3d-card/mare.sp3d.json', RESOURCE, '   type: custom:sp-3d-card\n   file: /local/sp-3d-card/mare.sp3d.json\n', 'Non riavviare', 'Aspetta il mio ok']) expect(txt).toContain(s);
+  });
+  it('le opzioni viaggiano nel file della casa e la card le rilegge uguali', () => {
+    const o = cleanOptions({ stile: 'tramonto', ombre: false, muri: 'alti', angolo: 90, inclinazione: 70, sfondo: '#102030' });
+    expect(fileOptions(JSON.parse(houseJson(withPlan(), o)))).toEqual(o);
+    // un file vecchio o rovinato non porta opzioni; le chiavi estranee si scartano
+    for (const bad of [null, {}, { card: 'x' }, { card: null }]) expect(fileOptions(bad)).toEqual({});
+    expect(fileOptions({ card: { file: '/altro', type: 'x', muri: 'alti' } })).toEqual({ muri: 'alti' });
   });
   it('la casa è il progetto senza immagine della pianta, e quello aperto non cambia', () => {
     const p = withPlan();
     const before = structuredClone(p);
-    const out = JSON.parse(houseJson(p));
+    const out = JSON.parse(houseJson(p, cleanOptions({})));
+    delete out.card;
     const { background, ...rest } = before;
     expect(background).toBeDefined();
     expect(out).toEqual(JSON.parse(JSON.stringify(rest)));
