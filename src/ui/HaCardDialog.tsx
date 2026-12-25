@@ -7,6 +7,7 @@ import type { Sp3dCard } from '../ha3d/card';
 import { CARD_VERSION, DEFAULTS } from '../ha3d/config';
 import { fakeHome, type FakeHome } from '../ha3d/fakeHome';
 import { LOOKS, type CardStyle } from '../ha3d/looks';
+import { openCodePrompt } from '../ha3d/opencode';
 import { allowed, chooseFolder, savedFolder, SCRIPT, supportsFolder, writeFile } from '../ha3d/haFolder';
 import { derive } from '../model/derived';
 import { useStore } from '../model/store';
@@ -185,6 +186,15 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(openCodePrompt(slugify(slug), opts));
+      notify('Prompt copiato: incollalo in OpenCode su Home Assistant');
+    } catch {
+      notify('Non riesco a copiare: apri PROMPT-OPENCODE.txt dentro lo ZIP', true);
+    }
+  };
+
   const copyYaml = async () => {
     try {
       await navigator.clipboard.writeText(cardYaml(slugify(slug), opts));
@@ -332,6 +342,15 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                 )}
               </dd>
             </dl>
+            <b className="ha-when">Hai OpenCode su Home Assistant?</b>
+            <div className="row">
+              <button disabled={!nWalls} onClick={copyPrompt} data-tip="Un testo da incollare in OpenCode: scarica la card, mette a posto la risorsa e aggiorna la dashboard con le opzioni scelte qui">
+                🤖 Copia prompt per OpenCode
+              </button>
+            </div>
+            <p className="muted small" style={{ margin: 0 }}>
+              Fa lui card, risorsa e opzioni. Prima metti in Home Assistant la casa: solo quella deve arrivare da qui.
+            </p>
             {cardDone && (
               <div className="ha-done">
                 {cardDone === 'new' ? <b>✅ Card {CARD_VERSION} copiata. Manca un passaggio:</b> : <b>La card in Home Assistant è già la {CARD_VERSION}. Se vedi ancora quella vecchia:</b>}

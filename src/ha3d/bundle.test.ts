@@ -1,8 +1,9 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../model/types';
-import { cardBundle, cardYaml, cleanOptions, houseJson, isCardScript, zipCard } from './bundle';
-import { CARD_VERSION } from './config';
+import { cardBundle, cardYaml, cleanOptions, houseJson, isCardScript, RESOURCE, zipCard } from './bundle';
+import { CARD_VERSION, DEFAULTS } from './config';
+import { LOOKS } from './looks';
 import { sampleProject } from './sample';
 
 const withPlan = (): Project => ({ ...sampleProject(), background: { src: 'data:image/png;base64,AAAA' } as unknown as Project['background'] });
@@ -36,10 +37,20 @@ describe('ZIP della card 3D', () => {
   it('contiene la cartella con card, casa, YAML e istruzioni', () => {
     const files = unzipSync(zipCard(cardBundle(withPlan(), 'casa_mia', cleanOptions({ muri: 'alti' }), '/* sp-3d-card è */', ['Luce «x»: manca'])));
     const text = (f: string) => strFromU8(files['sp-3d-card/' + f]);
-    expect(Object.keys(files).sort()).toEqual(['LEGGIMI.txt', 'casa_mia.sp3d.json', 'casa_mia.yaml', 'sp-3d-card.js'].map((f) => 'sp-3d-card/' + f));
+    expect(Object.keys(files).sort()).toEqual(['LEGGIMI.txt', 'PROMPT-OPENCODE.txt', 'casa_mia.sp3d.json', 'casa_mia.yaml', 'sp-3d-card.js'].map((f) => 'sp-3d-card/' + f));
     expect(text('sp-3d-card.js')).toBe('/* sp-3d-card è */');
     expect(text('casa_mia.yaml')).toContain('file: /local/sp-3d-card/casa_mia.sp3d.json\nmuri: alti');
     for (const s of [`/local/sp-3d-card/sp-3d-card.js?v=${CARD_VERSION}`, 'Modulo JavaScript', 'xattr -cr', 'cp -R -X', 'Pannello', 'Luce «x»: manca']) expect(text('LEGGIMI.txt')).toContain(s);
+  });
+  it('il LEGGIMI spiega ogni opzione e ogni stile', () => {
+    const txt = cardBundle(withPlan(), 'casa', cleanOptions({}), '')['sp-3d-card/LEGGIMI.txt'];
+    for (const [k, v] of Object.entries(DEFAULTS)) expect(txt).toContain(`  ${k}: ${v} `);
+    for (const s of Object.keys(LOOKS)) expect(txt).toContain(s);
+    expect(txt).toContain('extra_module_url');
+  });
+  it('il prompt per OpenCode ha file, risorsa e opzioni di questa casa', () => {
+    const txt = cardBundle(withPlan(), 'mare', cleanOptions({ stile: 'realistico', sfondo: '#1c1f24' }), '')['sp-3d-card/PROMPT-OPENCODE.txt'];
+    for (const s of ['www/sp-3d-card/mare.sp3d.json', RESOURCE, '   type: custom:sp-3d-card\n   file: /local/sp-3d-card/mare.sp3d.json\n   stile: realistico\n', "   sfondo: '#1c1f24'", 'Non riavviare', 'Aspetta il mio ok']) expect(txt).toContain(s);
   });
   it('la casa è il progetto senza immagine della pianta, e quello aperto non cambia', () => {
     const p = withPlan();

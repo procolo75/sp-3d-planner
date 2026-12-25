@@ -2,7 +2,8 @@
 import { strToU8, zipSync } from 'fflate';
 import type { Project } from '../model/types';
 import { CARD_VERSION, clampElevation, DEFAULTS, type CardConfig } from './config';
-import { isCardStyle } from './looks';
+import { isCardStyle, LOOKS } from './looks';
+import { openCodePrompt } from './opencode';
 
 /** cartella dello ZIP e, dentro /config/www, di Home Assistant */
 export const CARD_DIR = 'sp-3d-card';
@@ -64,6 +65,7 @@ export function cardBundle(p: Project, slug: string, o: CardOptions, script: str
     [`${CARD_DIR}/sp-3d-card.js`]: script,
     [`${CARD_DIR}/${houseFile(slug)}`]: houseJson(p),
     [`${CARD_DIR}/${slug}.yaml`]: cardYaml(slug, o),
+    [`${CARD_DIR}/PROMPT-OPENCODE.txt`]: openCodePrompt(slug, o),
     [`${CARD_DIR}/LEGGIMI.txt`]: readme(p, slug, warnings),
   };
 }
@@ -92,6 +94,30 @@ INSTALLAZIONE
 3. Nella dashboard crea una vista di tipo «Pannello», poi Aggiungi card → Manuale
    e incolla il contenuto di ${slug}.yaml.
 
+SE HAI OPENCODE SU HOME ASSISTANT
+Può fare lui i passi 2 e 3 e gli aggiornamenti: copia la cartella (passo 1), poi incolla
+in OpenCode il testo di PROMPT-OPENCODE.txt. Prima di riavviare ti chiede conferma.
+
+STILE E OPZIONI
+Si scrivono nella card (Modifica → Mostra editor di codice), una per riga.
+Sceglierli nel planner cambia solo l'anteprima: poi premi «Copia YAML» e incolla
+tutto nella card al posto di quello che c'è. Quelle che mancano valgono come indicato.
+
+  stile: ${DEFAULTS.stile}        ${Object.keys(LOOKS).join(', ')}
+  ombre: ${DEFAULTS.ombre}           false = senza (realistico, tramonto e plastico, più leggero)
+  muri: ${DEFAULTS.muri}           bassi, alti
+  aspetto: ${DEFAULTS.aspetto}       chiara, giorno_notte (segue il sole)
+  angolo: ${DEFAULTS.angolo}            rotazione iniziale in gradi
+  inclinazione: ${DEFAULTS.inclinazione}      gradi sopra l'orizzonte (88 = dall'alto)
+  ritorno: ${DEFAULTS.ritorno}           secondi prima di tornare alla vista iniziale, 0 = mai
+  risoluzione: ${DEFAULTS.risoluzione}      da 0.5 (veloce) a 2 (nitida)
+  mobili: ${DEFAULTS.mobili}          true, false
+  nomi: ${DEFAULTS.nomi}            nomi delle stanze: true, false
+  sfondo: '#1c1f24'     colore tra apici; se manca è quello del tema
+  fps: true             mostra i fotogrammi al secondo, per misurare la fluidità
+
+Se il tablet va a scatti: risoluzione 1, poi ombre: false, poi stile: normale.
+
 QUANDO CAMBI LA CASA (mobili, muri, entità)
 Nel planner premi «Aggiorna casa» (Chrome o Edge, con «config» collegata al computer).
 Oppure a mano: premi «Scarica solo la casa», copia ${house} al posto di quello vecchio:
@@ -103,7 +129,12 @@ e ricarica la pagina. Se il browser lo ha chiamato «${slug}.sp3d (1).json» o s
 rinominalo prima in ${house}.
 
 QUANDO ESCE UNA NUOVA VERSIONE DELLA CARD
-Nel planner premi «Aggiorna card» (oppure ricopia tutta la cartella) e cambia ?v=… nella risorsa con la nuova versione.
+Nel planner premi «Aggiorna card» (oppure ricopia tutta la cartella)
+e cambia ?v=… nella risorsa con la nuova versione.
+Se in Risorse la card non c'è, è registrata in configuration.yaml, sotto
+frontend: extra_module_url: cambia lì ?v=… e riavvia Home Assistant (oppure togli
+quella riga e aggiungi la risorsa, così in futuro non serve riavviare).
+Sul tablet chiudi del tutto l'app e riaprila.
 
 ATTENZIONE
 I file in www si aprono senza password da chiunque raggiunga Home Assistant e ne
