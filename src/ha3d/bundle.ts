@@ -123,7 +123,7 @@ non le cambia più: utile solo per avere due dashboard diverse. Le opzioni sono:
   muri: ${DEFAULTS.muri}           bassi, alti
   aspetto: ${DEFAULTS.aspetto}       chiara, giorno_notte (segue il sole)
   angolo: ${DEFAULTS.angolo}            rotazione iniziale in gradi
-  inclinazione: ${DEFAULTS.inclinazione}      gradi sopra l'orizzonte (88 = dall'alto)
+  inclinazione: ${DEFAULTS.inclinazione}      gradi sopra l'orizzonte (90 = dall'alto)
   ritorno: ${DEFAULTS.ritorno}           secondi prima di tornare alla vista iniziale, 0 = mai
   risoluzione: ${DEFAULTS.risoluzione}      da 0.5 (veloce) a 2 (nitida)
   mobili: ${DEFAULTS.mobili}          true, false
@@ -131,9 +131,9 @@ non le cambia più: utile solo per avere due dashboard diverse. Le opzioni sono:
   sfondo: '#1c1f24'     colore tra apici; se manca è quello del tema
   fps: true             mostra i fotogrammi al secondo, per misurare la fluidità
 
-I pulsanti in alto a destra sulla card cambiano al volo stile, ombre (☀, se lo stile le ha)
-e altezza dei muri. Stile e ombre scelti così restano su quel dispositivo, finché non
-cambi «stile» o «ombre» nel planner.
+I pulsanti in alto a destra sulla card cambiano al volo stile, ombre (☀, se lo stile le ha),
+nomi delle stanze (T) e altezza dei muri. Stile, ombre e nomi scelti così restano su quel
+dispositivo, finché non li cambi nel planner.
 
 Se il tablet va a scatti: risoluzione 1, poi ombre: false, poi stile: normale.
 

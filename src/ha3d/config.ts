@@ -3,7 +3,7 @@
 import type { CardStyle } from './looks';
 
 /** da aumentare a ogni modifica della card: finisce in ?v=… nella risorsa di Home Assistant, che altrimenti tiene la vecchia in cache */
-export const CARD_VERSION = '0.5.0';
+export const CARD_VERSION = '0.6.0';
 
 export interface CardConfig {
   type?: string;
@@ -58,4 +58,4 @@ export function fileOptions(raw: unknown): CardConfig {
 }
 
 /** inclinazione accettata dalla card (gradi) */
-export const clampElevation = (deg: number) => Math.max(10, Math.min(88, deg));
+export const clampElevation = (deg: number) => Math.max(10, Math.min(90, deg));

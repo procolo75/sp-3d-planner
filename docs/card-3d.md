@@ -1,4 +1,4 @@
-# SP 3D Card per Home Assistant (prova 0.5)
+# SP 3D Card per Home Assistant (prova 0.6)
 
 La casa di SP 3D Planner in 3D dentro Home Assistant: si gira, si zooma e si tocca. Legge direttamente il progetto salvato dal planner (`.sp3d.json`): entità, posizioni e azioni al tocco sono quelle già impostate lì.
 
@@ -31,7 +31,7 @@ Sul Fire apri `http://<indirizzo-HA>:8123/local/sp-3d-card/prova.html`, meglio s
 
 ## 4. Aggiungi la card
 
-1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.5.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
+1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.6.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
 2. Crea una vista di tipo **Pannello (1 card)** in una dashboard di prova.
 3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Servono solo due righe:
 
@@ -126,7 +126,7 @@ Il prompt gli chiede di scaricare la card se è vecchia, sistemare la risorsa, t
 | Tocca di nuovo la stanza, oppure tienila premuta dalla casa | accende o spegne tutte le sue luci |
 | Tocca un simbolo, una porta o una finestra collegata | l'azione scelta nel planner |
 | Tieni premuto un simbolo | info e storico |
-| Pulsanti in alto a destra | stile, ombre (☀, solo negli stili che le hanno), muri bassi / alti |
+| Pulsanti in alto a destra | stile, ombre (☀, solo negli stili che le hanno), nomi delle stanze (T), muri bassi / alti |
 
 ## Opzioni
 
@@ -140,7 +140,7 @@ Si scelgono nel planner e viaggiano nel file della casa. `altezza` e `fps` si sc
 | `muri` | `bassi`, `alti` | `bassi` |
 | `aspetto` | `chiara`, `giorno_notte` (segue `sun.sun`) | `chiara` |
 | `angolo` | rotazione iniziale in gradi | 25 |
-| `inclinazione` | gradi sopra l'orizzonte (88 = dall'alto) | 52 |
+| `inclinazione` | gradi sopra l'orizzonte (90 = dall'alto) | 52 |
 | `ritorno` | secondi senza tocchi prima di tornare alla vista iniziale, 0 = mai | 60 |
 | `risoluzione` | da 0.5 a 2: più bassa è più veloce | 1.5 |
 | `mobili` | `true`, `false` | `true` |
@@ -153,7 +153,7 @@ Si scelgono nel planner e viaggiano nel file della casa. `altezza` e `fps` si sc
 
 Lo stile si sceglie nel planner e arriva in Home Assistant con **🔄 Aggiorna Home Assistant**, insieme alle altre opzioni.
 
-Stile e ombre si cambiano anche al volo con i pulsanti sulla card, senza perdere la vista. In Home Assistant la scelta resta **su quel dispositivo** (il tablet può usare Normale e il computer Realistico) finché non cambi stile o ombre nel planner e aggiorni: da quel momento vale la scelta nuova. Nell'anteprima del planner, invece, i pulsanti cambiano le opzioni della finestra.
+Stile, ombre e nomi delle stanze si cambiano anche al volo con i pulsanti sulla card, senza perdere la vista. In Home Assistant la scelta resta **su quel dispositivo** (il tablet può usare Normale e il computer Realistico) finché non cambi quella stessa opzione nel planner e aggiorni: da quel momento vale la scelta nuova. Nell'anteprima del planner, invece, i pulsanti cambiano le opzioni della finestra.
 
 | Stile | Com'è |
 |---|---|
@@ -164,7 +164,7 @@ Stile e ombre si cambiano anche al volo con i pulsanti sulla card, senza perdere
 | `disegno` | contorni neri e luce a gradini, su sfondo bianco |
 | `blueprint` | progetto tecnico blu con linee chiare |
 
-Il pavimento del realistico dipende dal nome della stanza: piastrelle in bagno e cucina, pietra su balconi e verande, cemento in garage e cantina, parquet altrove. Le ombre si calcolano una volta all'apertura, non mentre giri la casa. Le porte collegate a un sensore non fanno ombra, perché si muovono. Il «Realistico» della vista 3D del planner (path tracing) è un'altra cosa: serve una scheda grafica da computer e qualche secondo per immagine.
+Il pavimento del realistico dipende dal nome della stanza: piastrelle in bagno e cucina, pietra su balconi e verande, cemento in garage e cantina, parquet altrove. Le ombre si calcolano una volta all'apertura, non mentre giri la casa. Il sole ha una direzione fissa per ogni stile: non segue l'ora, la data o la posizione della casa. Le porte collegate a un sensore non fanno ombra, perché si muovono. Il «Realistico» della vista 3D del planner (path tracing) è un'altra cosa: serve una scheda grafica da computer e qualche secondo per immagine.
 
 In `prova.html` lo stile si cambia dal menu in alto: gira la casa con ognuno e confronta gli **fps** sul tuo tablet.
 

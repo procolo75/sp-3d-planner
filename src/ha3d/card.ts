@@ -16,6 +16,7 @@ const ICONS = {
   home: 'M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z',
   sun: 'M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M11,1H13V5H11V1M11,19H13V23H11V19M1,11H5V13H1V11M19,11H23V13H19V11Z',
   style: 'M17.5,12A1.5,1.5 0 0,1 16,10.5A1.5,1.5 0 0,1 17.5,9A1.5,1.5 0 0,1 19,10.5A1.5,1.5 0 0,1 17.5,12M14.5,8A1.5,1.5 0 0,1 13,6.5A1.5,1.5 0 0,1 14.5,5A1.5,1.5 0 0,1 16,6.5A1.5,1.5 0 0,1 14.5,8M9.5,8A1.5,1.5 0 0,1 8,6.5A1.5,1.5 0 0,1 9.5,5A1.5,1.5 0 0,1 11,6.5A1.5,1.5 0 0,1 9.5,8M6.5,12A1.5,1.5 0 0,1 5,10.5A1.5,1.5 0 0,1 6.5,9A1.5,1.5 0 0,1 8,10.5A1.5,1.5 0 0,1 6.5,12M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A1.5,1.5 0 0,0 13.5,19.5C13.5,19.11 13.35,18.76 13.11,18.5C12.88,18.23 12.73,17.88 12.73,17.5A1.5,1.5 0 0,1 14.23,16H16A5,5 0 0,0 21,11C21,6.58 16.97,3 12,3Z',
+  names: 'M5,4V7H10.5V19H13.5V7H19V4H5Z',
   walls: 'M3,4H21V8H3V4M3,10H21V14H3V10M3,16H21V20H3V16Z',
 };
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -36,10 +37,15 @@ button{font:inherit;border:0;cursor:pointer;color:inherit;-webkit-tap-highlight-
 .sens.bad span{background:rgba(205,38,52,.95)}
 .sens.off span{opacity:.6}
 .name{pointer-events:none;font-size:13px;font-weight:600;color:#1d2229;background:rgba(255,255,255,.66);padding:2px 7px;border-radius:7px;white-space:nowrap}
+.nonames .name{display:none}
 .bar{position:absolute;left:10px;top:10px;display:flex;gap:8px;pointer-events:none}
 .bar button{pointer-events:auto;display:flex;align-items:center;gap:8px;min-height:44px;min-width:44px;justify-content:center;padding:0 12px;border-radius:12px;background:rgba(25,28,34,.78);color:#fff;font-size:15px;font-weight:500}
 .bar svg{width:22px;height:22px;fill:currentColor}
 .bar [hidden]{display:none}
+.bar.l{max-width:calc(100% - 236px)}
+.bar.l button{min-width:0}
+.bar.l svg{flex:none}
+.bar.l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar.r{left:auto;right:10px}
 .bar .on{background:#2563b8}
 .styles{position:absolute;right:10px;top:62px;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;background:rgba(25,28,34,.92);max-height:calc(100% - 72px);overflow:auto;box-sizing:border-box}
@@ -93,11 +99,12 @@ export class Sp3dCard extends HTMLElement {
   private back: HTMLButtonElement;
   private fps: HTMLDivElement;
   private shadowBtn: HTMLButtonElement;
+  private namesBtn: HTMLButtonElement;
   private menu: HTMLDivElement;
   private info: HTMLElement;
   /** opzioni lette dal file della casa */
   private fromFile: CardConfig = {};
-  /** stile e ombre scelti dai pulsanti, al posto di quelli della configurazione */
+  /** stile, ombre e nomi scelti dai pulsanti, al posto di quelli della configurazione */
   private live?: LiveLook;
   /** configurazione con cui è stata costruita la casa che si vede */
   private built = '';
@@ -117,8 +124,8 @@ export class Sp3dCard extends HTMLElement {
     super();
     const sh = this.attachShadow({ mode: 'open' });
     sh.innerHTML = `<style>${CSS}</style><div class="root"><div class="view"></div><div class="msg"></div>
-<div class="bar"><button class="back" hidden></button></div>
-<div class="bar r"><button class="style" aria-label="Stile" title="Stile" aria-haspopup="true">${svg(ICONS.style)}</button><button class="shadow" aria-label="Ombre" title="Ombre">${svg(ICONS.sun)}</button><button class="walls" title="Muri bassi o alti" aria-label="Muri bassi o alti">${svg(ICONS.walls)}</button></div>
+<div class="bar l"><button class="back" hidden></button></div>
+<div class="bar r"><button class="style" aria-label="Stile" title="Stile" aria-haspopup="true">${svg(ICONS.style)}</button><button class="shadow" aria-label="Ombre" title="Ombre">${svg(ICONS.sun)}</button><button class="names" aria-label="Nomi delle stanze" title="Nomi delle stanze">${svg(ICONS.names)}</button><button class="walls" title="Muri bassi o alti" aria-label="Muri bassi o alti">${svg(ICONS.walls)}</button></div>
 <div class="styles" hidden></div>
 <div class="fps" hidden></div></div>`;
     this.rootEl = sh.querySelector('.root')!;
@@ -128,6 +135,13 @@ export class Sp3dCard extends HTMLElement {
     this.back.addEventListener('click', () => this.view?.goTo(null));
     this.shadowBtn = sh.querySelector('.shadow')!;
     this.shadowBtn.addEventListener('click', () => this.setLook({ ...this.look(), ombre: !this.look().ombre }));
+    this.namesBtn = sh.querySelector('.names')!;
+    this.namesBtn.addEventListener('click', () => {
+      // i nomi sono solo scritte sopra la casa: non serve ricostruirla
+      this.keepLook({ ...this.look(), nomi: !this.look().nomi });
+      this.built = this.signature();
+      this.showNames();
+    });
     this.menu = sh.querySelector('.styles')!;
     for (const [k, l] of Object.entries(LOOKS)) {
       const b = document.createElement('button');
@@ -156,7 +170,7 @@ export class Sp3dCard extends HTMLElement {
     this.config = { ...c };
     const same = (...k: (keyof CardConfig)[]) => k.every((x) => old[x] === c[x]);
     // cambiando la configurazione vince quella; altrimenti si riprende la scelta fatta su questo dispositivo
-    if (!same('stile', 'ombre', 'file') || !this.live) this.live = this.remembered();
+    if (!same('stile', 'ombre', 'nomi', 'file') || !this.live) this.live = this.remembered();
     this.fps.hidden = !c.fps;
     if (this.isConnected) {
       this.fit();
@@ -204,7 +218,7 @@ export class Sp3dCard extends HTMLElement {
         { name: 'muri', selector: select([['bassi', 'Bassi'], ['alti', 'Alti']]) },
         { name: 'aspetto', selector: select([['chiara', 'Sempre chiara'], ['giorno_notte', 'Giorno/notte']]) },
         { name: 'angolo', selector: { number: { min: -180, max: 180, step: 5 } } },
-        { name: 'inclinazione', selector: { number: { min: 15, max: 88, step: 1 } } },
+        { name: 'inclinazione', selector: { number: { min: 15, max: 90, step: 1 } } },
         { name: 'ritorno', selector: { number: { min: 0, max: 600, step: 10 } } },
         { name: 'risoluzione', selector: { number: { min: 0.5, max: 2, step: 0.25 } } },
         { name: 'altezza', selector: { text: {} } },
@@ -281,7 +295,7 @@ export class Sp3dCard extends HTMLElement {
     this.msg.textContent = t;
   }
 
-  // --- stile e ombre dai pulsanti ---
+  // --- stile, ombre e nomi dai pulsanti ---
 
   /** opzioni in uso: quelle scritte nella dashboard vincono su quelle del file della casa */
   private get conf(): CardConfig {
@@ -289,9 +303,9 @@ export class Sp3dCard extends HTMLElement {
   }
   private base(): LiveLook {
     const c = this.conf;
-    return { stile: isCardStyle(c.stile) ? c.stile : DEFAULTS.stile, ombre: c.ombre !== false };
+    return { stile: isCardStyle(c.stile) ? c.stile : DEFAULTS.stile, ombre: c.ombre !== false, nomi: c.nomi !== false };
   }
-  /** stile e ombre che si vedono */
+  /** stile, ombre e nomi che si vedono */
   look(): LiveLook {
     return this.live ?? this.base();
   }
@@ -307,7 +321,8 @@ export class Sp3dCard extends HTMLElement {
       return undefined;
     }
   }
-  private setLook(l: LiveLook) {
+  /** ricorda la scelta su questo dispositivo e la dice al planner */
+  private keepLook(l: LiveLook) {
     this.live = l;
     if (this.config.file)
       try {
@@ -315,8 +330,17 @@ export class Sp3dCard extends HTMLElement {
       } catch {
         /* memoria non disponibile: vale fino alla prossima apertura */
       }
-    this.build(true, true);
     this.dispatchEvent(new CustomEvent<LiveLook>('sp3d-look', { detail: l }));
+  }
+  private setLook(l: LiveLook) {
+    this.keepLook(l);
+    this.build(true, true);
+  }
+  private showNames() {
+    const { nomi } = this.look();
+    this.rootEl.classList.toggle('nonames', !nomi);
+    this.namesBtn.classList.toggle('on', nomi);
+    this.namesBtn.setAttribute('aria-pressed', String(nomi));
   }
 
   /** `keepView`: resta da dove si sta guardando; `keepWalls`: tiene i muri scelti con il pulsante */
@@ -337,6 +361,7 @@ export class Sp3dCard extends HTMLElement {
     this.shadowBtn.hidden = !lookOf(look.stile).soft;
     this.shadowBtn.classList.toggle('on', look.ombre);
     this.shadowBtn.setAttribute('aria-pressed', String(look.ombre));
+    this.showNames();
     for (const b of this.menu.children) b.classList.toggle('on', (b as HTMLElement).dataset.k === look.stile);
     // righe della dashboard che coprono una scelta diversa del planner: senza dirlo sembrerebbe che l'aggiornamento non funzioni
     const over = (Object.keys(this.fromFile) as (keyof CardConfig)[]).filter((k) => this.config[k] !== undefined && this.config[k] !== this.fromFile[k]);
@@ -364,7 +389,7 @@ export class Sp3dCard extends HTMLElement {
           },
           onFocusChange: (r) => {
             this.back.hidden = !r;
-            if (r) this.back.innerHTML = svg(ICONS.home) + esc(r.name);
+            if (r) this.back.innerHTML = `${svg(ICONS.home)}<span>${esc(r.name)}</span>`;
           },
         },
       );
@@ -409,16 +434,15 @@ export class Sp3dCard extends HTMLElement {
       return el;
     };
 
-    if (this.conf.nomi !== false)
-      for (const r of view.house.rooms) {
-        const l = der.roomLabel.get(r.key);
-        if (!l?.name) continue;
-        const el = document.createElement('div');
-        el.className = 'name';
-        el.textContent = l.name;
-        // il nome serve per orientarsi nella vista d'insieme: dentro la stanza c'è già in alto a sinistra
-        markers.push({ el, x: r.center.x, y: r.center.y + 45, z: 0, room: '-' });
-      }
+    for (const r of view.house.rooms) {
+      const l = der.roomLabel.get(r.key);
+      if (!l?.name) continue;
+      const el = document.createElement('div');
+      el.className = 'name';
+      el.textContent = l.name;
+      // il nome serve per orientarsi nella vista d'insieme: dentro la stanza c'è già in alto a sinistra
+      markers.push({ el, x: r.center.x, y: r.center.y + 45, z: 0, room: '-' });
+    }
     for (const s of this.ents.sensors) {
       const el = marker('sens', '<span>—</span>', s.label || s.entityId, s.entityId, resolveTap(s.tap, 'more-info'), { x: s.x, y: s.y, z: 60 });
       on(s.entityId, (e) => {

@@ -62,7 +62,7 @@ const TILTS: [string, number][] = [
   ['Bassa', 30],
   ['Media', 52],
   ['Alta', 70],
-  ['Dall\'alto', 88],
+  ['Dall\'alto', 90],
 ];
 
 /** cosa ha cambiato «Aggiorna Home Assistant» */
@@ -144,7 +144,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
       card.current = home.current = null;
     };
   }, []);
-  // stile e ombre cambiati con i pulsanti sull'anteprima diventano le opzioni scelte
+  // stile, ombre e nomi cambiati con i pulsanti sull'anteprima diventano le opzioni scelte
   useEffect(() => {
     const el = card.current;
     const h = (e: Event) => {
@@ -338,7 +338,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
             <label className="check" data-tip="Senza mobili la card è più leggera">
               <input type="checkbox" checked={opts.mobili} onChange={(e) => set({ mobili: e.target.checked })} /> Mobili
             </label>
-            <label className="check">
+            <label className="check" data-tip="Si possono mostrare e nascondere anche con il pulsante T sulla card">
               <input type="checkbox" checked={opts.nomi} onChange={(e) => set({ nomi: e.target.checked })} /> Nomi delle stanze
             </label>
             <label className="prop" data-tip="Secondi senza tocchi prima di tornare alla vista iniziale. 0 = mai">

@@ -22,7 +22,7 @@ open(sampleProject());
 
 const style = document.getElementById('stile') as HTMLSelectElement;
 for (const [k, l] of Object.entries(LOOKS)) style.add(new Option(l.name, k));
-style.addEventListener('change', () => card.setConfig({ ...config, stile: style.value as CardStyle, ombre: card.look().ombre }));
+style.addEventListener('change', () => card.setConfig({ ...config, stile: style.value as CardStyle, ombre: card.look().ombre, nomi: card.look().nomi }));
 card.addEventListener('sp3d-look', () => (style.value = card.look().stile));
 
 const btn = (id: string, f: () => void) => document.getElementById(id)!.addEventListener('click', f);

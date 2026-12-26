@@ -296,7 +296,8 @@ export class HouseView {
     const box = new THREE.Box3().setFromPoints(pts);
     const target = box.getCenter(new THREE.Vector3());
     target.y = Math.min(0.5, target.y);
-    const el = ((room ? Math.max(this.opts.elevation, 52) : this.opts.elevation) * Math.PI) / 180;
+    // a 90° esatti si perderebbe la rotazione: ci si ferma un soffio prima
+    const el = (Math.min(89.99, room ? Math.max(this.opts.elevation, 52) : this.opts.elevation) * Math.PI) / 180;
     // entrando in una stanza si tiene la direzione da cui si sta guardando
     const now = this.camera.position.clone().sub(this.controls.target);
     const az = room && this.userMoved ? Math.atan2(now.x, now.z) : (this.opts.azimuth * Math.PI) / 180;

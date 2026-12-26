@@ -126,10 +126,16 @@ describe('stili della card', () => {
     }
   });
   it('la scelta fatta sul dispositivo vale finché la configurazione non cambia', () => {
-    const base = { stile: 'normale', ombre: true } as const;
-    const saved = JSON.stringify({ stile: 'tramonto', ombre: false, base });
-    expect(rememberedLook(saved, base)).toEqual({ stile: 'tramonto', ombre: false });
-    expect(rememberedLook(saved, { ...base, stile: 'plastico' })).toBeUndefined();
+    const base = { stile: 'normale', ombre: true, nomi: true } as const;
+    const saved = JSON.stringify({ stile: 'tramonto', ombre: false, nomi: false, base });
+    expect(rememberedLook(saved, base)).toEqual({ stile: 'tramonto', ombre: false, nomi: false });
+    // stile/ombre e nomi scadono ognuno per conto suo
+    expect(rememberedLook(saved, { ...base, stile: 'plastico' })).toEqual({ stile: 'plastico', ombre: true, nomi: false });
+    expect(rememberedLook(saved, { ...base, nomi: false })).toEqual({ stile: 'tramonto', ombre: false, nomi: false });
+    expect(rememberedLook(saved, { stile: 'plastico', ombre: true, nomi: false })).toBeUndefined();
+    // scelta salvata dalla card 0.5, senza i nomi
+    const old = JSON.stringify({ stile: 'tramonto', ombre: false, base: { stile: 'normale', ombre: true } });
+    expect(rememberedLook(old, base)).toEqual({ stile: 'tramonto', ombre: false, nomi: true });
     for (const bad of [null, '{', '{}', '{"stile":"boh","ombre":true}']) expect(rememberedLook(bad, base)).toBeUndefined();
   });
   it('riconosce solo gli stili veri', () => {
