@@ -1,4 +1,4 @@
-# SP 3D Card per Home Assistant (prova 0.6)
+# SP 3D Card per Home Assistant (prova 0.7)
 
 La casa di SP 3D Planner in 3D dentro Home Assistant: si gira, si zooma e si tocca. Legge direttamente il progetto salvato dal planner (`.sp3d.json`): entità, posizioni e azioni al tocco sono quelle già impostate lì.
 
@@ -31,7 +31,7 @@ Sul Fire apri `http://<indirizzo-HA>:8123/local/sp-3d-card/prova.html`, meglio s
 
 ## 4. Aggiungi la card
 
-1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.6.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
+1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.7.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
 2. Crea una vista di tipo **Pannello (1 card)** in una dashboard di prova.
 3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Servono solo due righe:
 
@@ -127,6 +127,10 @@ Il prompt gli chiede di scaricare la card se è vecchia, sistemare la risorsa, t
 | Tocca un simbolo, una porta o una finestra collegata | l'azione scelta nel planner |
 | Tieni premuto un simbolo | info e storico |
 | Pulsanti in alto a destra | stile, ombre (☀, solo negli stili che le hanno), nomi delle stanze (T), muri bassi / alti |
+
+## Nome accanto a un sensore
+
+Di solito un sensore mostra solo il valore. Per scrivere anche che cos'è (es. «Temperatura esterna») selezionalo nel planner, scrivi il **Nome** e spunta **Mostra il nome sulla card 3D**. I sensori si possono mettere anche fuori dai muri: la vista iniziale si allarga per farli entrare, quindi conviene tenerli vicino alla casa. Quando si entra in una stanza si nascondono.
 
 ## Opzioni
 

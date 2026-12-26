@@ -32,6 +32,8 @@ button{font:inherit;border:0;cursor:pointer;color:inherit;-webkit-tap-highlight-
 .lamp.off2 i,.cam.off2 i{opacity:.45}
 .cam i{display:flex;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;background:rgba(33,74,122,.88);color:#fff}
 .sens span{display:block;padding:4px 9px;border-radius:12px;background:rgba(25,28,34,.8);color:#fff;font-size:14px;font-weight:500;line-height:1.25;white-space:nowrap}
+.sens small{display:block;max-width:170px;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:400;opacity:.85}
+.sens b{display:block;font-weight:500}
 .sens.ok span{background:rgba(26,122,110,.94)}
 .sens.warn span{background:rgba(233,162,59,.96);color:#2b1a00}
 .sens.bad span{background:rgba(205,38,52,.95)}
@@ -444,11 +446,12 @@ export class Sp3dCard extends HTMLElement {
       markers.push({ el, x: r.center.x, y: r.center.y + 45, z: 0, room: '-' });
     }
     for (const s of this.ents.sensors) {
-      const el = marker('sens', '<span>—</span>', s.label || s.entityId, s.entityId, resolveTap(s.tap, 'more-info'), { x: s.x, y: s.y, z: 60 });
+      const el = marker('sens', `<span>${s.showLabel && s.label ? `<small>${esc(s.label)}</small>` : ''}<b>—</b></span>`, s.label || s.entityId, s.entityId, resolveTap(s.tap, 'more-info'), { x: s.x, y: s.y, z: 60 });
+      if (s.showLabel) markers[markers.length - 1].wide = true;
       on(s.entityId, (e) => {
         const t = sensorText(s.kind, e, this._hass?.locale?.language || 'it');
         el.className = 'm sens ' + t.tone;
-        el.firstElementChild!.textContent = t.text;
+        el.querySelector('b')!.textContent = t.text;
       });
     }
     for (const c of this.ents.cameras) {

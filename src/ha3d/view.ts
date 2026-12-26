@@ -48,6 +48,8 @@ export interface Marker {
   z: number;
   /** stanza in cui sta: gli altri simboli spariscono quando si entra in una stanza */
   room?: string;
+  /** scritta larga: vicino al bordo si sposta quanto basta per leggerla intera */
+  wide?: boolean;
 }
 
 /** da dove si sta guardando: serve a non perdere la vista quando la casa si ricostruisce */
@@ -287,12 +289,20 @@ export class HouseView {
 
   // --- camera ---
 
+  private isOutside(q: { x: number; y: number }) {
+    return !this.house.derived.rooms.some((r) => pointInPolygon(q, r.poly));
+  }
+
   /** posizione da cui i punti stanno tutti nella vista */
   private frameFor(room: HouseRoom | null) {
     const H = this.low ? LOW_WALL : this.house.bounds.max.y / S;
     const pts: THREE.Vector3[] = [];
     const src = room ? room.poly : Object.values(this.house.project.nodes);
     for (const q of src) for (const y of [0, H]) pts.push(new THREE.Vector3(q.x * S, y * S, q.y * S));
+    // i sensori messi fuori dai muri (es. temperatura esterna) devono starci, con un po' di posto per la scritta
+    if (!room)
+      for (const s of Object.values(this.house.project.sensors ?? {}))
+        if (s.entityId && this.isOutside(s)) for (const [dx, dy] of [[-60, 0], [60, 0], [0, -60], [0, 60]]) pts.push(new THREE.Vector3((s.x + dx) * S, 0.6, (s.y + dy) * S));
     const box = new THREE.Box3().setFromPoints(pts);
     const target = box.getCenter(new THREE.Vector3());
     target.y = Math.min(0.5, target.y);
@@ -556,7 +566,10 @@ export class HouseView {
       v.set(m.x * S, Math.min(m.z, this.low ? LOW_WALL + 20 : 400) * S, m.y * S).project(this.camera);
       const show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && (!this.focus || m.room === this.focus.key);
       m.el.style.visibility = show ? 'visible' : 'hidden';
-      if (show) m.el.style.transform = `translate3d(${(((v.x + 1) / 2) * w).toFixed(1)}px,${(((1 - v.y) / 2) * h).toFixed(1)}px,0) translate(-50%,-50%)`;
+      if (!show) continue;
+      const half = m.wide ? Math.min(w, m.el.offsetWidth) / 2 : 0;
+      const x = m.wide ? Math.max(half, Math.min(w - half, ((v.x + 1) / 2) * w)) : ((v.x + 1) / 2) * w;
+      m.el.style.transform = `translate3d(${x.toFixed(1)}px,${(((1 - v.y) / 2) * h).toFixed(1)}px,0) translate(-50%,-50%)`;
     }
   }
 

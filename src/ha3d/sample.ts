@@ -51,6 +51,8 @@ export function sampleProject(): Project {
   sensor('eco2_soggiorno', 'co2', 360, 130);
   sensor('umidita_bagno', 'humidity', 450, 600);
   sensor('temperatura_camera', 'temperature', 330, 700);
+  sensor('temperatura_esterna', 'temperature', -180, 250);
+  Object.assign(p.sensors!.temperatura_esterna, { label: 'Temperatura esterna', showLabel: true });
   p.cameras!.ingresso = { id: 'ingresso', x: 975, y: 470, z: 230, rotation: Math.PI, fov: 90, range: 500, color: '#2f7de1', label: 'Ingresso', haEntity: 'camera.ingresso' };
   // porta d'ingresso, finestra del soggiorno e porta della cameretta con sensore
   const near = (x: number, y: number) =>

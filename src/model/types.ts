@@ -163,6 +163,8 @@ export interface Sensor {
   entityId: string;
   kind: SensorKind;
   label?: string;
+  /** card 3D: scrive il nome sopra il valore */
+  showLabel?: boolean;
   /** Home Assistant: cosa succede toccandolo sulla mappa (default: info) */
   tap?: TapAction;
 }

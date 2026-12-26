@@ -621,6 +621,9 @@ export function Properties() {
       <aside className="props">
         <h3>🌡 {x.label || 'Sensore'}</h3>
         <RoomName value={x.label ?? ''} placeholder="es. Temperatura salotto" onChange={(label) => st.updateSensor(x.id, { label: label || undefined })} />
+        <label className="check" data-tip="Scrive il nome sopra il valore, per esempio «Temperatura esterna». Utile per i sensori fuori dalle stanze">
+          <input type="checkbox" checked={!!x.showLabel} onChange={(e) => st.updateSensor(x.id, { showLabel: e.target.checked || undefined })} /> Mostra il nome sulla card 3D
+        </label>
         <label className="prop">
           <span>Tipo</span>
           <select value={x.kind} onChange={(e) => st.updateSensor(x.id, { kind: e.target.value as typeof x.kind })}>
