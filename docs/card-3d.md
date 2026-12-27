@@ -1,4 +1,4 @@
-# SP 3D Card per Home Assistant (prova 0.7)
+# SP 3D Card per Home Assistant (prova 0.8)
 
 La casa di SP 3D Planner in 3D dentro Home Assistant: si gira, si zooma e si tocca. Legge direttamente il progetto salvato dal planner (`.sp3d.json`): entità, posizioni e azioni al tocco sono quelle già impostate lì.
 
@@ -31,7 +31,7 @@ Sul Fire apri `http://<indirizzo-HA>:8123/local/sp-3d-card/prova.html`, meglio s
 
 ## 4. Aggiungi la card
 
-1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.7.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
+1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.8.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
 2. Crea una vista di tipo **Pannello (1 card)** in una dashboard di prova.
 3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Servono solo due righe:
 
@@ -126,11 +126,40 @@ Il prompt gli chiede di scaricare la card se è vecchia, sistemare la risorsa, t
 | Tocca di nuovo la stanza, oppure tienila premuta dalla casa | accende o spegne tutte le sue luci |
 | Tocca un simbolo, una porta o una finestra collegata | l'azione scelta nel planner |
 | Tieni premuto un simbolo | info e storico |
+| Pulsanti in basso | passano da un edificio all'altro (vedi [Edifici](#edifici-staccati-casa-garage)) |
+| Pannello a destra | sensori: l'azione scelta nel planner; pulsanti: aprono pagine, link o comandi (vedi [Pannello fisso](#pannello-fisso-sensori-e-pulsanti)) |
 | Pulsanti in alto a destra | stile, ombre (☀, solo negli stili che le hanno), nomi delle stanze (T), muri bassi / alti |
 
 ## Nome accanto a un sensore
 
-Di solito un sensore mostra solo il valore. Per scrivere anche che cos'è (es. «Temperatura esterna») selezionalo nel planner, scrivi il **Nome** e spunta **Mostra il nome sulla card 3D**. I sensori si possono mettere anche fuori dai muri: la vista iniziale si allarga per farli entrare, quindi conviene tenerli vicino alla casa. Quando si entra in una stanza si nascondono.
+Di solito un sensore mostra solo il valore. Per scrivere anche che cos'è (es. «Temperatura esterna») selezionalo nel planner, scrivi il **Nome** e spunta **Mostra il nome sulla card 3D**. I sensori si possono mettere anche fuori dai muri: la vista iniziale si allarga per farli entrare, quindi conviene tenerli vicino alla casa, oppure metterli nel [pannello fisso](#pannello-fisso-sensori-e-pulsanti). Quando si entra in una stanza si nascondono.
+
+## Edifici staccati (casa, garage…)
+
+Se nella mappa ci sono edifici con i muri **staccati** tra loro, la card ne mostra uno alla volta, a tutto spazio. In basso compaiono i pulsanti, per esempio **Casa · Garage · Tutto**. Dopo il tempo di `ritorno` senza tocchi si torna all'edificio principale.
+
+Nome e edificio principale si scelgono nella finestra **Card 3D per Home Assistant…**, sezione **Edifici**. All'inizio il principale è il più grande, e un edificio con una sola stanza prende il nome di quella stanza.
+
+- Luci, sensori e mobili fuori dai muri vanno con l'edificio più vicino.
+- Un recinto attorno agli edifici non conta come edificio se la sua stanza è segnata come spazio esterno: si vede in **Tutto**.
+- Se casa e garage hanno un muro in comune, per la card sono un edificio solo.
+
+## Pannello fisso: sensori e pulsanti
+
+Una colonna a destra che non gira con la casa e resta uguale in ogni edificio. Su uno schermo stretto, come il telefono in verticale, diventa una striscia in basso che si scorre. Si prepara nella finestra **Card 3D per Home Assistant…**, sezione **Pannello fisso**; se è vuoto non compare.
+
+**Sensori**: spunta quelli che vuoi. Passano dalla casa al pannello, con nome e valore. La spunta c'è anche nelle proprietà del sensore.
+
+**Pulsanti**: **＋ Aggiungi pulsante**, poi:
+
+| Campo | Cosa scrivere |
+|---|---|
+| Nome | il testo del pulsante |
+| Icona | un'emoji, oppure un'icona di Home Assistant come `mdi:garage` (nell'anteprima se ne vede una generica) |
+| Al tocco | *Apri pagina della dashboard*, un link, un servizio o script, accendi/spegni, info |
+| Pagina | il percorso che vedi nella barra dell'indirizzo, es. `/lovelace/clima`. Puoi incollare l'indirizzo intero: resta solo il percorso |
+
+Un pulsante incompleto non compare sulla card: il planner dice cosa manca. Con ▲ e ▼ si cambia l'ordine. Per portare tutto in Home Assistant basta **🔄 Aggiorna Home Assistant**.
 
 ## Opzioni
 
@@ -185,6 +214,7 @@ Codice in `src/ha3d/`:
 | `house.ts`, `material.ts`, `view.ts` | geometria, shader, camera e tocchi |
 | `looks.ts`, `bake.ts` | stili e ombre calcolate una volta sola |
 | `states.ts`, `card.ts` | stati di Home Assistant ed elemento `<sp-3d-card>` |
+| `buildings.ts`, `panel.ts` | edifici staccati, pannello fisso (funzioni pure) |
 | `config.ts` | opzioni, valori predefiniti e versione |
 | `bundle.ts` | file dello ZIP (funzioni pure) |
 | `opencode.ts` | prompt per OpenCode |

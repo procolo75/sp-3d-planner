@@ -11,6 +11,7 @@ import { openCodePrompt } from '../ha3d/opencode';
 import { allowed, chooseFolder, readable, readCard, savedFolder, SCRIPT, supportsFolder, writeFile } from '../ha3d/haFolder';
 import { derive } from '../model/derived';
 import { useStore } from '../model/store';
+import { HaBuildings, HaPanelEditor } from './HaPanelEditor';
 import { notify } from './Notice';
 
 /** opzioni salvate nel browser, per nome della casa */
@@ -385,6 +386,10 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                 ↺ Reimposta
               </button>
             </div>
+            <HaBuildings />
+            <HaPanelEditor />
+
+            <h3 className="ha-step">File della casa</h3>
             <label className="prop" data-tip="Nome del file della casa in /config/www/sp-3d-card/. Le opzioni sono ricordate per ogni nome">
               <span>Nome casa</span>
               <input value={slug} onChange={(e) => setSlug(e.target.value)} onBlur={commitSlug} />

@@ -67,6 +67,24 @@ export function sampleProject(): Project {
     const o = near(x, y);
     p.openings[o.id] = { ...o, haEntity: 'binary_sensor.' + e };
   }
+  // garage staccato: sulla card è un edificio a parte
+  const corners = [[1300, 150], [1800, 150], [1800, 750], [1300, 750]];
+  corners.forEach(([x, y], i) => {
+    p.nodes['g' + i] = { id: 'g' + i, x, y };
+    p.walls['gw' + i] = { id: 'gw' + i, a: 'g' + i, b: 'g' + ((i + 1) % 4), thickness: 20, height: 260 };
+  });
+  p.labels.garage = { id: 'garage', x: 1550, y: 450, name: 'Garage' };
+  p.openings.portone = { id: 'portone', wallId: 'gw2', type: 'garage', offset: 250, width: 300, height: 215, sill: 0, haEntity: 'cover.garage' };
+  light('garage', 1550, 400, 'Garage', '#ffffff');
+  // pannello fisso: due sensori e due pulsanti
+  p.sensors!.temperatura_soggiorno.label = 'Soggiorno';
+  p.haPanel = {
+    sensors: ['temperatura_esterna', 'temperatura_soggiorno'],
+    buttons: [
+      { id: 'clima', label: 'Clima', icon: '🌡', tap: { action: 'navigate', path: '/lovelace/clima' } },
+      { id: 'energia', label: 'Energia', icon: 'mdi:flash', tap: { action: 'navigate', path: '/energy' } },
+    ],
+  };
   p.name = 'Casa di esempio';
   return p;
 }

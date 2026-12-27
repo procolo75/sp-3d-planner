@@ -44,7 +44,7 @@ export function sensorText(kind: SensorKind, e: HassEntity | undefined, lang = '
   return { text, tone: 'plain' };
 }
 
-/** esegue l'azione al tocco scelta nel planner */
+/** esegue l'azione al tocco scelta nel planner. `own`: entità dell'elemento, vuota per i pulsanti */
 export function runTap(t: TapAction, own: string, hass: Hass, el: HTMLElement) {
   const target = t.entity || own;
   switch (t.action) {
@@ -58,7 +58,7 @@ export function runTap(t: TapAction, own: string, hass: Hass, el: HTMLElement) {
       return;
     case 'call-service': {
       const [domain, service] = t.service!.split('.');
-      hass.callService(domain, service, { entity_id: target });
+      hass.callService(domain, service, target ? { entity_id: target } : {});
       return;
     }
     case 'navigate':

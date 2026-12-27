@@ -985,6 +985,26 @@ button.link {
   align-items: center;
   font-size: 13px;
 }
+.ha-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ha-line > :is(label, b) {
+  flex: 1;
+  min-width: 0;
+}
+.ha-line > button {
+  flex: none;
+}
+.ha-button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
 .ha-ents {
   margin: 0;
   padding-left: 18px;
@@ -1111,6 +1131,14 @@ button.link {
 }
 
 /* anteprima della card 3D: la card riempie il riquadro */
+/* le opzioni sono lunghe: l'anteprima resta davanti mentre si scorre */
+.ha-preview:has(.ha-card3d) {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  box-sizing: border-box;
+  height: calc(100vh - 128px);
+}
 .ha-card3d {
   position: relative;
   width: 100%;

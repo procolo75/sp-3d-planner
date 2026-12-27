@@ -5,13 +5,13 @@ import { listBackups, type Backup } from '../model/persist';
 import { CATALOG_BY_ID, colorSlots, POCKET_OPEN_DEFAULT, pocketItemSize, pocketSize } from '../catalog/catalog';
 import { ColorPicker, FLOOR_COLORS, FURNITURE_COLORS, WALL_COLORS } from './ColorPicker';
 import { animateOpen, DOOR_OPEN_DEFAULT, openingOpen, setOpen, stopOpen, type OpenRef } from '../model/pocketAnim';
-import { BINARY_SENSORS, type Item, type TapAction, type TapActionKind } from '../model/types';
+import { BINARY_SENSORS, type Item } from '../model/types';
 import { focusedRoom, focusOnRoom, useDerived } from '../model/derived';
 import { dist } from '../model/geom';
 import { parseLength } from '../import/pdf';
 import { LIGHT_COLORS, useStore } from '../model/store';
 import { suggestEntity, validEntityId } from '../ha/entities';
-import { TAP_LABELS, tapIssue } from '../ha/tap';
+import { TapField } from './TapField';
 import { fmtLen } from '../editor2d/Editor2D';
 import { openingClear } from '../editor2d/snapping';
 
@@ -107,64 +107,6 @@ function EntityField({ value, domain, name, onChange, tip }: { value: string | u
           usa «{suggestEntity(domain, name)}»
         </button>
       )}
-    </>
-  );
-}
-
-/** campo di testo che conferma su Invio/blur */
-function TextProp({ label, value, placeholder, onChange, tip }: { label: string; value: string | undefined; placeholder?: string; onChange: (v: string | undefined) => void; tip?: string }) {
-  const [s, setS] = useState(value ?? '');
-  useEffect(() => setS(value ?? ''), [value]);
-  const commit = () => {
-    const t = s.trim();
-    if (t !== (value ?? '')) onChange(t || undefined);
-  };
-  return (
-    <label className="prop" data-tip={tip}>
-      <span>{label}</span>
-      <input value={s} placeholder={placeholder} onChange={(e) => setS(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-    </label>
-  );
-}
-
-/** «Al tocco»: cosa succede toccando l'elemento sulla mappa di Home Assistant */
-function TapField({ value, def, onChange }: { value: TapAction | undefined; def: TapActionKind; onChange: (v: TapAction | undefined) => void }) {
-  const t = value ?? { action: def };
-  // tornare al default (senza altri campi) toglie l'azione dal progetto
-  const set = (n: TapAction) => {
-    const clean = Object.fromEntries(Object.entries(n).filter(([, v]) => v !== undefined)) as unknown as TapAction;
-    onChange(clean.action === def && Object.keys(clean).length === 1 ? undefined : clean);
-  };
-  const issue = value && tapIssue(value);
-  const withEntity = t.action === 'more-info' || t.action === 'toggle' || t.action === 'call-service';
-  return (
-    <>
-      <label className="prop" data-tip="Cosa succede toccandolo sulla mappa di Home Assistant">
-        <span>Al tocco</span>
-        <select value={t.action} onChange={(e) => set({ action: e.target.value as TapActionKind })}>
-          {(Object.keys(TAP_LABELS) as TapActionKind[]).map((k) => (
-            <option key={k} value={k}>
-              {TAP_LABELS[k]}
-              {k === def ? ' (predefinito)' : ''}
-            </option>
-          ))}
-        </select>
-      </label>
-      {t.action === 'call-service' && (
-        <TextProp label="Servizio" value={t.service} placeholder="script.buonanotte" onChange={(v) => set({ ...t, service: v?.toLowerCase() })} tip="Servizio o script di Home Assistant da eseguire (es. script.buonanotte, cover.toggle, scene.turn_on)" />
-      )}
-      {t.action === 'navigate' && <TextProp label="Pagina" value={t.path} placeholder="/lovelace/clima" onChange={(v) => set({ ...t, path: v })} tip="Percorso della pagina della dashboard da aprire: lo vedi nella barra dell'indirizzo (es. /lovelace/clima)" />}
-      {t.action === 'url' && <TextProp label="Link" value={t.url} placeholder="https://…" onChange={(v) => set({ ...t, url: v })} tip="Indirizzo da aprire toccandolo" />}
-      {withEntity && (
-        <TextProp
-          label="Su entità"
-          value={t.entity}
-          placeholder="la sua (lascia vuoto)"
-          onChange={(v) => set({ ...t, entity: v?.toLowerCase() })}
-          tip="Facoltativo: un'altra entità su cui agire (es. climate.salotto per aprire il termostato toccando il sensore di temperatura)"
-        />
-      )}
-      {issue && <p className="warn small">Azione incompleta: {issue}. Nella mappa userà «{TAP_LABELS[def]}».</p>}
     </>
   );
 }
@@ -623,6 +565,9 @@ export function Properties() {
         <RoomName value={x.label ?? ''} placeholder="es. Temperatura salotto" onChange={(label) => st.updateSensor(x.id, { label: label || undefined })} />
         <label className="check" data-tip="Scrive il nome sopra il valore, per esempio «Temperatura esterna». Utile per i sensori fuori dalle stanze">
           <input type="checkbox" checked={!!x.showLabel} onChange={(e) => st.updateSensor(x.id, { showLabel: e.target.checked || undefined })} /> Mostra il nome sulla card 3D
+        </label>
+        <label className="check" data-tip="Nella card 3D per Home Assistant sta nella colonna a destra e non gira con la casa. L'ordine si sceglie in «Card 3D per Home Assistant»">
+          <input type="checkbox" checked={!!project.haPanel?.sensors.includes(x.id)} onChange={(e) => st.setPanelSensor(x.id, e.target.checked)} /> Nel pannello fisso della card 3D
         </label>
         <label className="prop">
           <span>Tipo</span>

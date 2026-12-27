@@ -23,6 +23,9 @@ export function tapIssue(t: TapAction | undefined): string | undefined {
   return undefined;
 }
 
+/** pagina della dashboard: se si incolla l'indirizzo intero (http://homeassistant.local:8123/casa/0) resta il percorso */
+export const pagePath = (s: string) => s.trim().replace(/^https?:\/\/[^/]+(?=\/)/i, '');
+
 /** azione da usare davvero: quella scelta se è completa, altrimenti il default */
 export function resolveTap(t: TapAction | undefined, def: TapActionKind): TapAction {
   return t && !tapIssue(t) ? t : { action: def };

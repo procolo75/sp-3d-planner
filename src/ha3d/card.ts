@@ -4,9 +4,11 @@ import { resolveTap } from '../ha/tap';
 import { derive } from '../model/derived';
 import { pointInPolygon } from '../model/geom';
 import type { Project, TapAction } from '../model/types';
+import { buildingsOf, onlyBuilding, type Building } from './buildings';
 import { CARD_VERSION, clampElevation, DEFAULTS, fileOptions, type CardConfig } from './config';
 import type { HouseRoom } from './house';
 import { isCardStyle, LOOKS, lookOf, rememberedLook, type CardStyle, type LiveLook } from './looks';
+import { isHaIcon, panelOf } from './panel';
 import { lampState, openAmount, runTap, sensorText, type Hass, type HassEntity } from './states';
 import { HouseView, type Marker } from './view';
 
@@ -18,6 +20,8 @@ const ICONS = {
   style: 'M17.5,12A1.5,1.5 0 0,1 16,10.5A1.5,1.5 0 0,1 17.5,9A1.5,1.5 0 0,1 19,10.5A1.5,1.5 0 0,1 17.5,12M14.5,8A1.5,1.5 0 0,1 13,6.5A1.5,1.5 0 0,1 14.5,5A1.5,1.5 0 0,1 16,6.5A1.5,1.5 0 0,1 14.5,8M9.5,8A1.5,1.5 0 0,1 8,6.5A1.5,1.5 0 0,1 9.5,5A1.5,1.5 0 0,1 11,6.5A1.5,1.5 0 0,1 9.5,8M6.5,12A1.5,1.5 0 0,1 5,10.5A1.5,1.5 0 0,1 6.5,9A1.5,1.5 0 0,1 8,10.5A1.5,1.5 0 0,1 6.5,12M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A1.5,1.5 0 0,0 13.5,19.5C13.5,19.11 13.35,18.76 13.11,18.5C12.88,18.23 12.73,17.88 12.73,17.5A1.5,1.5 0 0,1 14.23,16H16A5,5 0 0,0 21,11C21,6.58 16.97,3 12,3Z',
   names: 'M5,4V7H10.5V19H13.5V7H19V4H5Z',
   walls: 'M3,4H21V8H3V4M3,10H21V14H3V10M3,16H21V20H3V16Z',
+  /** al posto delle icone mdi: dove Home Assistant non c'è */
+  button: 'M3,3H11V11H3V3M13,3H21V11H13V3M3,13H11V21H3V13M13,13H21V21H13V13Z',
 };
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
@@ -56,6 +60,40 @@ button{font:inherit;border:0;cursor:pointer;color:inherit;-webkit-tap-highlight-
 .styles .on{background:#2563b8}
 .styles small{white-space:pre-line;padding:4px 16px;color:#aeb6c1;font-size:12px}
 .fps{position:absolute;left:10px;bottom:10px;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.7);color:#7dff9b;font:13px/1.3 monospace;pointer-events:none}
+.view{position:absolute;top:0;left:0;right:0;bottom:0}
+.haspanel .view,.haspanel .blds{right:230px}
+.panel{position:absolute;top:66px;right:10px;bottom:10px;width:210px;display:flex;flex-direction:column;gap:8px;overflow:auto;-webkit-overflow-scrolling:touch}
+.panel[hidden],.blds[hidden]{display:none}
+.panel button{flex:none;box-sizing:border-box;min-height:52px;padding:7px 12px;border-radius:12px;background:rgba(25,28,34,.8);color:#fff;text-align:left}
+/* bordo: su uno sfondo scuro i riquadri si confonderebbero */
+.panel button,.blds div{box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.hasblds .view{bottom:64px}
+.panel small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;opacity:.85}
+.panel b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:20px;font-weight:500;line-height:1.25}
+.panel .ok{background:rgba(26,122,110,.94)}
+.panel .warn{background:rgba(233,162,59,.96);color:#2b1a00}
+.panel .bad{background:rgba(205,38,52,.95)}
+.panel .off b{opacity:.6}
+.panel .go{display:flex;align-items:center;gap:10px;background:rgba(33,74,122,.94);font-size:15px;font-weight:500}
+.panel .go.on{background:#ffc94d;color:#3b2a00}
+.panel .go i{flex:none;display:flex;justify-content:center;min-width:24px;font-style:normal;font-size:20px;line-height:1.2}
+.panel .go svg{width:24px;height:24px;fill:currentColor}
+.panel .go span{overflow:hidden;text-overflow:ellipsis}
+.blds{position:absolute;left:0;right:0;bottom:10px;display:flex;overflow:auto;pointer-events:none}
+.blds div{display:flex;gap:4px;margin:0 auto;padding:4px;border-radius:14px;background:rgba(25,28,34,.78);pointer-events:auto}
+.blds button{flex:none;min-height:44px;padding:0 16px;border-radius:10px;background:none;color:#fff;font-size:15px;font-weight:500;white-space:nowrap}
+.blds .on{background:#2563b8}
+.hasblds .fps{bottom:72px}
+.narrow.haspanel .view{right:0;bottom:72px}
+.narrow.haspanel.hasblds .view{bottom:138px}
+.narrow.haspanel .blds{right:0;bottom:82px}
+.narrow.haspanel .fps{bottom:82px}
+.narrow.haspanel.hasblds .fps{bottom:144px}
+.narrow .panel{top:auto;left:0;right:0;bottom:0;width:auto;height:72px;box-sizing:border-box;padding:8px 10px;flex-direction:row}
+.narrow .panel button{max-width:170px;min-width:90px}
+.narrow .panel{overflow:auto hidden}
+.panel,.blds{scrollbar-width:none}
+.panel::-webkit-scrollbar,.blds::-webkit-scrollbar{display:none}
 .msg{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--primary-text-color,#e6e8eb);font-size:16px;line-height:1.45;white-space:pre-line}
 .msg:empty{display:none}
 `;
@@ -104,6 +142,12 @@ export class Sp3dCard extends HTMLElement {
   private namesBtn: HTMLButtonElement;
   private menu: HTMLDivElement;
   private info: HTMLElement;
+  private panel: HTMLDivElement;
+  private blds: HTMLDivElement;
+  private buildings: Building[] = [];
+  /** edificio scelto con i pulsanti: undefined = il principale, 'all' = tutti */
+  private building?: string;
+  private ro?: ResizeObserver;
   /** opzioni lette dal file della casa */
   private fromFile: CardConfig = {};
   /** stile, ombre e nomi scelti dai pulsanti, al posto di quelli della configurazione */
@@ -126,6 +170,8 @@ export class Sp3dCard extends HTMLElement {
     super();
     const sh = this.attachShadow({ mode: 'open' });
     sh.innerHTML = `<style>${CSS}</style><div class="root"><div class="view"></div><div class="msg"></div>
+<div class="blds" role="group" aria-label="Edifici" hidden></div>
+<div class="panel" hidden></div>
 <div class="bar l"><button class="back" hidden></button></div>
 <div class="bar r"><button class="style" aria-label="Stile" title="Stile" aria-haspopup="true">${svg(ICONS.style)}</button><button class="shadow" aria-label="Ombre" title="Ombre">${svg(ICONS.sun)}</button><button class="names" aria-label="Nomi delle stanze" title="Nomi delle stanze">${svg(ICONS.names)}</button><button class="walls" title="Muri bassi o alti" aria-label="Muri bassi o alti">${svg(ICONS.walls)}</button></div>
 <div class="styles" hidden></div>
@@ -134,6 +180,10 @@ export class Sp3dCard extends HTMLElement {
     this.msg = sh.querySelector('.msg')!;
     this.back = sh.querySelector('.back')!;
     this.fps = sh.querySelector('.fps')!;
+    this.panel = sh.querySelector('.panel')!;
+    this.blds = sh.querySelector('.blds')!;
+    // anche simboli e pannello contano come tocchi: finché si usa la card non torna da sola alla vista iniziale
+    this.rootEl.addEventListener('pointerdown', () => this.view?.touch(), true);
     this.back.addEventListener('click', () => this.view?.goTo(null));
     this.shadowBtn = sh.querySelector('.shadow')!;
     this.shadowBtn.addEventListener('click', () => this.setLook({ ...this.look(), ombre: !this.look().ombre }));
@@ -236,12 +286,17 @@ export class Sp3dCard extends HTMLElement {
     window.addEventListener('resize', this.fit);
     this.fit();
     requestAnimationFrame(this.fit);
+    this.ro = new ResizeObserver(this.narrow);
+    this.ro.observe(this.rootEl);
+    this.narrow();
+    this.building = undefined;
     if (this.project) this.build();
     else if (this.config.file) void this.load();
   }
 
   disconnectedCallback() {
     window.removeEventListener('resize', this.fit);
+    this.ro?.disconnect();
     // libera la scheda grafica quando si cambia pagina della dashboard
     this.view?.dispose();
     this.view = undefined;
@@ -271,8 +326,14 @@ export class Sp3dCard extends HTMLElement {
     this.style.height = h;
   };
 
+  /** card stretta (telefono in verticale): il pannello va in basso */
+  private narrow = () => {
+    this.rootEl.classList.toggle('narrow', this.rootEl.clientWidth < 600);
+  };
+
   private async load() {
     const file = this.config.file;
+    this.building = undefined;
     const id = ++this.loadId;
     this.loadedFile = file;
     if (!file) return this.say('Scrivi nella card il file del progetto, per esempio\nfile: /local/sp-3d-card/casa.sp3d.json');
@@ -351,8 +412,8 @@ export class Sp3dCard extends HTMLElement {
     const low = keepWalls ? this.view?.lowWalls : undefined;
     this.view?.dispose();
     this.view = undefined;
-    const p = this.project;
-    if (!p) return;
+    if (!this.project) return;
+    const p = this.shown(this.project);
     const c = this.conf;
     const look = this.look();
     this.built = this.signature();
@@ -393,13 +454,18 @@ export class Sp3dCard extends HTMLElement {
             this.back.hidden = !r;
             if (r) this.back.innerHTML = `${svg(ICONS.home)}<span>${esc(r.name)}</span>`;
           },
+          onIdle: () => {
+            if (this.building === undefined) return false;
+            this.show(undefined);
+            return true;
+          },
         },
       );
     } catch (e) {
       console.error('sp-3d-card', e);
       return this.say('Questo dispositivo non riesce a mostrare il 3D.\n' + (e as Error).message);
     }
-    this.say(Object.keys(p.walls).length ? '' : 'Il progetto non ha ancora muri.');
+    this.say(Object.keys(this.project.walls).length ? '' : 'Il progetto non ha ancora muri.');
     this.back.hidden = true;
     if (pose) this.view.setPose(pose);
     if (c.fps) this.view.onStats = (s) => (this.fps.textContent = `${s.fps.toFixed(0)} fps · ris. ${s.ratio.toFixed(2)} · ${(s.triangles / 1000).toFixed(1)}k triangoli · ${s.meshes} mesh`);
@@ -408,6 +474,89 @@ export class Sp3dCard extends HTMLElement {
       this.fps.textContent = `Gira la casa per misurare · ${(s.triangles / 1000).toFixed(1)}k triangoli · ${s.meshes} mesh`;
     }
     this.wire(p);
+  }
+
+  /** la parte di casa da mostrare: l'edificio scelto, senza i sensori che stanno nel pannello */
+  private shown(p: Project): Project {
+    const der = derive(p);
+    this.buildings = buildingsOf(p, der);
+    const many = this.buildings.length > 1;
+    const b = many && this.building !== 'all' ? (this.buildings.find((x) => x.key === this.building) ?? this.buildings.find((x) => x.main)!) : undefined;
+    // il principale è la vista di partenza: da lì non c'è dove tornare
+    if (!many || b?.main) this.building = undefined;
+    const row = document.createElement('div');
+    if (many)
+      for (const [key, name] of [...this.buildings.map((x) => [x.key, x.name]), ['all', 'Tutto']]) {
+        const el = document.createElement('button');
+        const on = key === (b?.key ?? 'all');
+        el.textContent = name;
+        el.classList.toggle('on', on);
+        el.setAttribute('aria-pressed', String(on));
+        el.addEventListener('click', () => this.show(key));
+        row.append(el);
+      }
+    this.blds.replaceChildren(row);
+    this.blds.hidden = !many;
+    this.rootEl.classList.toggle('hasblds', many);
+
+    // prima della vista 3D: il pannello le toglie spazio
+    const panel = panelOf(p, collectEntities(p));
+    const any = !!(panel.sensors.length || panel.buttons.length);
+    this.panel.hidden = !any;
+    this.rootEl.classList.toggle('haspanel', any);
+
+    const out = b ? onlyBuilding(p, this.buildings, b.key, der) : p;
+    return { ...out, sensors: Object.fromEntries(Object.entries(out.sensors ?? {}).filter(([id]) => !panel.sensors.some((s) => s.id === id))) };
+  }
+
+  /** passa a un altro edificio (undefined = il principale, 'all' = tutti); toccando quello che si vede lo reinquadra */
+  private show(key: string | undefined) {
+    const now = this.building ?? this.buildings.find((x) => x.main)?.key;
+    if (key !== undefined && key === now) return this.view?.goTo(null);
+    this.building = key;
+    this.build(false, true);
+  }
+
+  /** sensori e pulsanti del pannello fisso */
+  private fillPanel(p: Project, on: (id: string, f: (e: HassEntity | undefined) => void) => void) {
+    const { sensors, buttons } = panelOf(p, collectEntities(p));
+    const { scrollTop, scrollLeft } = this.panel;
+    const els = sensors.map((s) => {
+      const el = document.createElement('button');
+      el.innerHTML = `<small>${esc(s.label || s.entityId)}</small><b>—</b>`;
+      const tap = resolveTap(s.tap, 'more-info');
+      press(
+        el,
+        () => this.tap(tap, s.entityId),
+        () => this.tap({ action: 'more-info' }, s.entityId),
+      );
+      on(s.entityId, (e) => {
+        const t = sensorText(s.kind, e, this._hass?.locale?.language || 'it');
+        el.className = t.tone;
+        el.querySelector('b')!.textContent = t.text;
+      });
+      return el;
+    });
+    for (const b of buttons) {
+      const el = document.createElement('button');
+      el.className = 'go';
+      // le icone mdi: le disegna Home Assistant; nelle prove se ne vede una generica
+      const icon = !b.icon ? '' : !isHaIcon(b.icon) ? esc(b.icon) : this.onLeave ? svg(ICONS.button) : `<ha-icon icon="${esc(b.icon)}"></ha-icon>`;
+      el.innerHTML = (icon && `<i>${icon}</i>`) + `<span>${esc(b.label)}</span>`;
+      if (!b.label) el.setAttribute('aria-label', b.icon!);
+      const target = b.tap.entity;
+      if (target)
+        press(
+          el,
+          () => this.tap(b.tap, ''),
+          () => this.tap({ action: 'more-info' }, target),
+        );
+      else el.addEventListener('click', () => this.tap(b.tap, ''));
+      if (target && b.tap.action === 'toggle') on(target, (e) => el.classList.toggle('on', !!openAmount(e)));
+      els.push(el);
+    }
+    this.panel.replaceChildren(...els);
+    Object.assign(this.panel, { scrollTop, scrollLeft });
   }
 
   /** simboli e collegamento di ogni entità */
@@ -436,6 +585,7 @@ export class Sp3dCard extends HTMLElement {
       return el;
     };
 
+    this.fillPanel(this.project!, on);
     for (const r of view.house.rooms) {
       const l = der.roomLabel.get(r.key);
       if (!l?.name) continue;

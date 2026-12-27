@@ -169,6 +169,31 @@ export interface Sensor {
   tap?: TapAction;
 }
 
+/** Edificio staccato (casa, garage…): nome e scelta del principale per la card 3D. Il punto sta dentro l'edificio */
+export interface HaBuilding {
+  id: ID;
+  x: number;
+  y: number;
+  name?: string;
+  /** quello che la card mostra all'apertura */
+  main?: boolean;
+}
+
+/** Pulsante del pannello fisso della card 3D */
+export interface HaButton {
+  id: ID;
+  label: string;
+  /** emoji oppure icona di Home Assistant (mdi:garage) */
+  icon?: string;
+  tap: TapAction;
+}
+
+/** Pannello fisso della card 3D: l'ordine delle liste è quello mostrato */
+export interface HaPanel {
+  sensors: ID[];
+  buttons: HaButton[];
+}
+
 export interface Background {
   dataUrl: string;
   widthPx: number;
@@ -198,6 +223,9 @@ export interface Project {
   /** luci e sensori di Home Assistant (assenti nei progetti più vecchi) */
   lights?: Record<ID, Light>;
   sensors?: Record<ID, Sensor>;
+  /** card 3D: edifici con un nome o scelti come principale, e pannello fisso */
+  haBuildings?: HaBuilding[];
+  haPanel?: HaPanel;
   background?: Background;
 }
 

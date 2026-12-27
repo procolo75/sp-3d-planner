@@ -38,6 +38,8 @@ export interface ViewEvents {
   onRoomHold?(room: HouseRoom): void;
   onContactTap?(entity: string): void;
   onFocusChange?(room: HouseRoom | null): void;
+  /** nessun tocco da `returnAfter` secondi; true = ci pensa chi ascolta, altrimenti si torna alla vista iniziale */
+  onIdle?(): boolean;
 }
 
 export interface Marker {
@@ -413,9 +415,11 @@ export class HouseView {
   }
 
   /** riparte il conto alla rovescia per tornare alla vista iniziale */
-  private touch() {
+  touch() {
     clearTimeout(this.idle);
-    if (this.opts.returnAfter > 0) this.idle = window.setTimeout(() => (this.focus || this.userMoved) && this.goTo(null), this.opts.returnAfter * 1000);
+    if (this.opts.returnAfter > 0) this.idle = window.setTimeout(() => {
+        if (!this.ev.onIdle?.() && (this.focus || this.userMoved)) this.goTo(null);
+      }, this.opts.returnAfter * 1000);
   }
 
   // --- tocchi ---

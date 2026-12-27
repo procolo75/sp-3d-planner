@@ -7,7 +7,7 @@ import { projectOnSegment } from './geom';
 import * as ops from './ops';
 import { allowEmptySave } from './saveGuard';
 import { CAMERA_COLORS, CAMERA_DEFAULTS } from './coverage';
-import { emptyProject, uid, type Background, type Camera, type ID, type Item, type Light, type Sensor, type Opening, type OpeningType, type Project, type RoomLabel, type Wall } from './types';
+import { emptyProject, uid, type Background, type Camera, type HaBuilding, type HaPanel, type ID, type Item, type Light, type Sensor, type Opening, type OpeningType, type Project, type RoomLabel, type Wall } from './types';
 
 const LOCK_KEY = 'sp3d-locked';
 function readLocked() {
@@ -105,6 +105,10 @@ interface State {
   addSensor(at: V): ID;
   updateSensor(id: ID, patch: Partial<Sensor>): void;
   deleteSensor(id: ID): void;
+  /** card 3D: sensore nel pannello fisso invece che sulla casa */
+  setPanelSensor(id: ID, on: boolean): void;
+  updateHaPanel(patch: Partial<HaPanel>): void;
+  setHaBuildings(list: HaBuilding[]): void;
 
   setLabel(at: V, name: string, existingId?: ID, floorColor?: string, outdoor?: boolean): void;
   deleteLabel(id: ID): void;
@@ -341,9 +345,19 @@ export const useStore = create<State>()(
         },
         updateSensor: (id, patch) => mutate((p) => p.sensors![id] && (p.sensors![id] = { ...p.sensors![id], ...patch })),
         deleteSensor: (id) => {
-          mutate((p) => delete p.sensors![id]);
+          mutate((p) => {
+            delete p.sensors![id];
+            if (p.haPanel) p.haPanel = { ...p.haPanel, sensors: p.haPanel.sensors.filter((x) => x !== id) };
+          });
           set({ selection: null });
         },
+        setPanelSensor: (id, on) =>
+          mutate((p) => {
+            const rest = (p.haPanel?.sensors ?? []).filter((x) => x !== id);
+            p.haPanel = { buttons: [], ...p.haPanel, sensors: on ? [...rest, id] : rest };
+          }),
+        updateHaPanel: (patch) => mutate((p) => (p.haPanel = { sensors: [], buttons: [], ...p.haPanel, ...patch })),
+        setHaBuildings: (list) => mutate((p) => (p.haBuildings = list)),
 
         setLabel: (at, name, existingId, floorColor, outdoor) =>
           mutate((p) => {
@@ -396,6 +410,7 @@ export const useStore = create<State>()(
             for (const c of Object.values(p.cameras!)) p.cameras![c.id] = { ...c, ...sc(c), range: c.range * k };
             for (const l of Object.values(p.lights!)) p.lights![l.id] = { ...l, ...sc(l) };
             for (const x of Object.values(p.sensors!)) p.sensors![x.id] = { ...x, ...sc(x) };
+            if (p.haBuildings) p.haBuildings = p.haBuildings.map((b) => ({ ...b, ...sc(b) }));
             if (p.background) {
               const b = p.background;
               p.background = { ...b, cmPerPx: b.cmPerPx * k, ...sc({ x: b.x, y: b.y }) };
@@ -439,5 +454,5 @@ export function isDirty(s: { project: Project; savedProject: Project | null }) {
   const p = s.project;
   const q = s.savedProject;
   if (!p.id || !q) return true;
-  return p.nodes !== q.nodes || p.walls !== q.walls || p.openings !== q.openings || p.items !== q.items || p.labels !== q.labels || p.cameras !== q.cameras || p.lights !== q.lights || p.sensors !== q.sensors || p.background !== q.background || p.name !== q.name;
+  return p.nodes !== q.nodes || p.walls !== q.walls || p.openings !== q.openings || p.items !== q.items || p.labels !== q.labels || p.cameras !== q.cameras || p.lights !== q.lights || p.sensors !== q.sensors || p.haPanel !== q.haPanel || p.haBuildings !== q.haBuildings || p.background !== q.background || p.name !== q.name;
 }
