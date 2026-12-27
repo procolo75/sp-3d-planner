@@ -1,4 +1,4 @@
-# SP 3D Card per Home Assistant (prova 0.9)
+# SP 3D Card per Home Assistant (prova 0.10)
 
 La casa di SP 3D Planner in 3D dentro Home Assistant: si gira, si zooma e si tocca. Legge direttamente il progetto salvato dal planner (`.sp3d.json`): entità, posizioni e azioni al tocco sono quelle già impostate lì.
 
@@ -31,7 +31,7 @@ Sul Fire apri `http://<indirizzo-HA>:8123/local/sp-3d-card/prova.html`, meglio s
 
 ## 4. Aggiungi la card
 
-1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.9.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
+1. **Impostazioni → Dashboard → ⋮ → Risorse → + Aggiungi risorsa**: `/local/sp-3d-card/sp-3d-card.js?v=0.10.0` (la versione giusta è scritta in `LEGGIMI.txt`), tipo **Modulo JavaScript**.
 2. Crea una vista di tipo **Pannello (1 card)** in una dashboard di prova.
 3. **+ Aggiungi card → Manuale** e incolla il file `.yaml` (o usa **📋 Copia YAML** nel planner). Servono solo due righe:
 
@@ -146,7 +146,7 @@ Nome e edificio principale si scelgono nella finestra **Card 3D per Home Assista
 
 ## Pannello fisso: sensori e pulsanti
 
-Una colonna a destra, sopra la casa, che non gira con lei e resta uguale in ogni edificio. Il primo pulsante in alto a destra la nasconde e la riapre: la scelta resta su quel dispositivo. Su uno schermo stretto, come il telefono in verticale, diventa una striscia in basso che si scorre. Si prepara nella finestra **Card 3D per Home Assistant…**, sezione **Pannello fisso**; se è vuoto non compare.
+Una colonna a destra, sopra la casa, che non gira con lei e resta uguale in ogni edificio. Il primo pulsante in alto a destra la nasconde e la riapre: la scelta resta su quel dispositivo, finché nel planner non cambi **All'apertura** (visibile o nascosto). Lì si scelgono anche **Colore dei pulsanti** e **Sfondo dei riquadri**. Su uno schermo stretto, come il telefono in verticale, diventa una striscia in basso che si scorre. Si prepara nella finestra **Card 3D per Home Assistant…**, sezione **Pannello fisso**; se è vuoto non compare.
 
 **Sensori**: spunta quelli che vuoi. Passano dalla casa al pannello, con nome e valore. La spunta c'è anche nelle proprietà del sensore.
 
@@ -180,6 +180,9 @@ Si scelgono nel planner e viaggiano nel file della casa. `altezza` e `fps` si sc
 | `risoluzione` | da 0.5 a 2: più bassa è più veloce | 1.5 |
 | `mobili` | `true`, `false` | `true` |
 | `nomi` | nomi delle stanze | `true` |
+| `pannello` | `aperto`, `chiuso`: sensori e pulsanti all'apertura | `aperto` |
+| `colore_pulsanti` | colore tra apici, es. `'#2563b8'`: pulsanti del pannello, quelli attivi e «Casa 3D» | blu |
+| `colore_riquadri` | colore tra apici: riquadri dei sensori e pulsanti a riposo | grigio scuro |
 | `altezza` | es. `600px` | riempie il pannello, altrimenti 480px |
 | `sfondo` | colore CSS | quello del tema (bianco nel disegno, blu nel blueprint) |
 | `fps` | contatore dei fotogrammi | `false` |

@@ -1,7 +1,7 @@
 // File per installare la card 3D in Home Assistant: progetto, YAML, istruzioni e ZIP. Funzioni pure.
 import { strToU8, zipSync } from 'fflate';
 import type { Project } from '../model/types';
-import { CARD_VERSION, clampElevation, DEFAULTS, type CardConfig } from './config';
+import { CARD_VERSION, clampElevation, COLORS, DEFAULTS, isHex, type CardConfig, type ColorKey } from './config';
 import { isCardStyle, LOOKS } from './looks';
 import { openCodePrompt } from './opencode';
 
@@ -9,8 +9,8 @@ import { openCodePrompt } from './opencode';
 export const CARD_DIR = 'sp-3d-card';
 const LOCAL = `/local/${CARD_DIR}/`;
 
-/** opzioni scelte nel planner: tutte presenti, tranne lo sfondo (vuoto = quello del tema) */
-export type CardOptions = Required<Pick<CardConfig, keyof typeof DEFAULTS>> & { sfondo?: string };
+/** opzioni scelte nel planner: tutte presenti, tranne i colori (vuoti = quelli normali) */
+export type CardOptions = Required<Pick<CardConfig, keyof typeof DEFAULTS>> & Pick<CardConfig, ColorKey>;
 
 /** ordine delle righe nello YAML */
 const KEYS = Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[];
@@ -34,7 +34,8 @@ export function cleanOptions(raw: unknown): CardOptions {
     risoluzione: n('risoluzione', 0.5, 2),
     mobili: b('mobili'),
     nomi: b('nomi'),
-    ...(typeof r.sfondo === 'string' && /^#[0-9a-f]{6}$/i.test(r.sfondo) ? { sfondo: r.sfondo } : {}),
+    pannello: r.pannello === 'chiuso' ? 'chiuso' : 'aperto',
+    ...Object.fromEntries((Object.keys(COLORS) as ColorKey[]).filter((k) => isHex(r[k])).map((k) => [k, r[k]])),
   };
 }
 
@@ -58,7 +59,7 @@ export function cardYaml(slug: string, o: CardOptions): string {
   const lines = [...cardLines(slug), '', '# Le opzioni arrivano dal planner con «Aggiorna Home Assistant»: qui non serve scriverle.', '# Per fissarne una solo in questa dashboard togli # davanti alla riga.'];
   for (const k of KEYS) lines.push(`# ${k}: ${o[k]}`);
   // tra apici: per lo YAML quello che segue # è un commento
-  lines.push(`# sfondo: '${o.sfondo ?? '#1c1f24'}'`);
+  for (const k of Object.keys(COLORS) as ColorKey[]) lines.push(`# ${k}: '${o[k] ?? COLORS[k]}'`);
   return lines.join('\n') + '\n';
 }
 
@@ -128,7 +129,10 @@ non le cambia più: utile solo per avere due dashboard diverse. Le opzioni sono:
   risoluzione: ${DEFAULTS.risoluzione}      da 0.5 (veloce) a 2 (nitida)
   mobili: ${DEFAULTS.mobili}          true, false
   nomi: ${DEFAULTS.nomi}            nomi delle stanze: true, false
+  pannello: ${DEFAULTS.pannello}       sensori e pulsanti all'apertura: aperto, chiuso
   sfondo: '#1c1f24'     colore tra apici; se manca è quello del tema
+  colore_pulsanti: '#2563b8'   pulsanti del pannello e quelli attivi
+  colore_riquadri: '#191c22'   riquadri dei sensori e pulsanti a riposo
   fps: true             mostra i fotogrammi al secondo, per misurare la fluidità
 
 I pulsanti in alto a destra sulla card cambiano al volo stile, ombre (☀, se lo stile le ha),

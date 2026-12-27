@@ -4,7 +4,7 @@ import { collectEntities, slugify } from '../ha/entities';
 import { cardBundle, cardVersion, cardYaml, cleanOptions, compareVersions, houseFile, houseJson, isCardScript, RESOURCE, zipCard, type CardOptions } from '../ha3d/bundle';
 import '../ha3d/card';
 import type { Sp3dCard } from '../ha3d/card';
-import { CARD_VERSION, DEFAULTS } from '../ha3d/config';
+import { CARD_VERSION, COLORS, DEFAULTS, type ColorKey } from '../ha3d/config';
 import { fakeHome, type FakeHome } from '../ha3d/fakeHome';
 import { LOOKS, type CardStyle, type LiveLook } from '../ha3d/looks';
 import { openCodePrompt } from '../ha3d/opencode';
@@ -149,7 +149,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const el = card.current;
     const h = (e: Event) => {
-      const next = { ...opts, ...(e as CustomEvent<LiveLook>).detail };
+      const next = { ...opts, ...(e as CustomEvent<LiveLook & Partial<CardOptions>>).detail };
       setOpts(next);
       saveOptions(slugify(slug), next);
     };
@@ -293,6 +293,14 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
+  /** colore facoltativo: senza spunta resta quello normale */
+  const color = (k: ColorKey, name: string, tip: string) => (
+    <label className="check" data-tip={tip}>
+      <input type="checkbox" checked={!!opts[k]} onChange={(e) => set({ [k]: e.target.checked ? COLORS[k] : undefined })} /> {name}
+      {opts[k] && <input type="color" aria-label={name} value={opts[k]} onChange={(e) => set({ [k]: e.target.value })} />}
+    </label>
+  );
+
   return (
     <div className="wizard-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div className="wizard ha-export">
@@ -357,10 +365,7 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </select>
             </label>
-            <label className="check" data-tip="Senza spunta la card usa lo sfondo del tema di Home Assistant (bianco nel Disegno, blu nel Blueprint)">
-              <input type="checkbox" checked={!!opts.sfondo} onChange={(e) => set({ sfondo: e.target.checked ? '#1c1f24' : undefined })} /> Colore di sfondo
-              {opts.sfondo && <input type="color" aria-label="Colore di sfondo" value={opts.sfondo} onChange={(e) => set({ sfondo: e.target.value })} />}
-            </label>
+            {color('sfondo', 'Sfondo della card', 'Senza spunta la card usa lo sfondo del tema di Home Assistant (bianco nel Disegno, blu nel Blueprint)')}
             <div className="row ha-angles">
               <span className="muted small">
                 Vista iniziale: rotazione {opts.angolo}° · inclinazione {opts.inclinazione}°
@@ -388,6 +393,15 @@ export default function HaCardDialog({ onClose }: { onClose: () => void }) {
             </div>
             <HaBuildings />
             <HaPanelEditor />
+            <label className="prop" data-tip="Sulla card il primo pulsante in alto a destra li mostra e li nasconde al volo">
+              <span>All'apertura</span>
+              <select value={opts.pannello} onChange={(e) => set({ pannello: e.target.value as CardOptions['pannello'] })}>
+                <option value="aperto">Pannello visibile</option>
+                <option value="chiuso">Pannello nascosto</option>
+              </select>
+            </label>
+            {color('colore_pulsanti', 'Colore dei pulsanti', 'Pulsanti del pannello, quelli attivi e «Casa 3D». Senza spunta sono blu')}
+            {color('colore_riquadri', 'Sfondo dei riquadri', 'Riquadri dei sensori e pulsanti a riposo. Senza spunta sono grigio scuro. Verde, giallo e rosso dei sensori restano')}
 
             <h3 className="ha-step">File della casa</h3>
             <label className="prop" data-tip="Nome del file della casa in /config/www/sp-3d-card/. Le opzioni sono ricordate per ogni nome">

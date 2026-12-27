@@ -6,7 +6,7 @@ import { pointInPolygon } from '../model/geom';
 import type { Project, TapAction } from '../model/types';
 import { houseShown, leaveHouse, restoreBack } from './back';
 import { buildingsOf, onlyBuilding, type Building } from './buildings';
-import { CARD_VERSION, clampElevation, DEFAULTS, fileOptions, type CardConfig } from './config';
+import { CARD_VERSION, clampElevation, DEFAULTS, fileOptions, isHex, tint, type CardConfig } from './config';
 import type { HouseRoom } from './house';
 import { isCardStyle, LOOKS, lookOf, rememberedLook, type CardStyle, type LiveLook } from './looks';
 import { isHaIcon, panelOf } from './panel';
@@ -47,7 +47,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit;-webkit-tap-highlight-
 .name{pointer-events:none;font-size:13px;font-weight:600;color:#1d2229;background:rgba(255,255,255,.66);padding:2px 7px;border-radius:7px;white-space:nowrap}
 .nonames .name{display:none}
 .bar{position:absolute;left:10px;top:10px;display:flex;gap:8px;pointer-events:none}
-.bar button{pointer-events:auto;display:flex;align-items:center;gap:8px;min-height:44px;min-width:44px;justify-content:center;padding:0 12px;border-radius:12px;background:rgba(25,28,34,.78);color:#fff;font-size:15px;font-weight:500}
+.bar button{pointer-events:auto;display:flex;align-items:center;gap:8px;min-height:44px;min-width:44px;justify-content:center;padding:0 12px;border-radius:12px;background:var(--box,rgba(25,28,34,.78));color:var(--boxc,#fff);font-size:15px;font-weight:500}
 .bar svg{width:22px;height:22px;fill:currentColor}
 .bar [hidden]{display:none}
 .bar.l{max-width:calc(100% - 290px)}
@@ -55,34 +55,34 @@ button{font:inherit;border:0;cursor:pointer;color:inherit;-webkit-tap-highlight-
 .bar.l svg{flex:none}
 .bar.l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar.r{left:auto;right:10px}
-.bar .on{background:#2563b8}
+.bar .on{background:var(--btn,#2563b8);color:var(--btnc,#fff)}
 .styles{position:absolute;right:10px;top:62px;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;background:rgba(25,28,34,.92);max-height:calc(100% - 72px);overflow:auto;box-sizing:border-box}
 .styles[hidden]{display:none}
 .styles button{min-height:44px;padding:0 16px;border-radius:9px;background:none;color:#fff;font-size:15px;text-align:left;flex:none}
-.styles .on{background:#2563b8}
+.styles .on{background:var(--btn,#2563b8);color:var(--btnc,#fff)}
 .styles small{white-space:pre-line;padding:4px 16px;color:#aeb6c1;font-size:12px}
 .fps{position:absolute;left:10px;bottom:10px;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.7);color:#7dff9b;font:13px/1.3 monospace;pointer-events:none}
 .view{position:absolute;top:0;left:0;right:0;bottom:0}
 .panel{position:absolute;top:66px;right:10px;bottom:10px;width:150px;display:flex;flex-direction:column;gap:6px;overflow:auto;pointer-events:none;-webkit-overflow-scrolling:touch}
 .panel[hidden],.blds[hidden]{display:none}
-.panel button{flex:none;box-sizing:border-box;pointer-events:auto;min-height:44px;padding:5px 10px;border-radius:12px;background:rgba(25,28,34,.62);color:#fff;text-align:left}
+.panel button{flex:none;box-sizing:border-box;pointer-events:auto;min-height:44px;padding:5px 10px;border-radius:12px;background:var(--box,rgba(25,28,34,.62));color:var(--boxc,#fff);text-align:left}
 /* bordo: su uno sfondo scuro i riquadri si confonderebbero */
 .panel button,.blds div{box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 .panel small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;opacity:.9}
 .panel b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px;font-weight:500;line-height:1.2}
-.panel .ok{background:rgba(26,122,110,.8)}
+.panel .ok{background:rgba(26,122,110,.8);color:#fff}
 .panel .warn{background:rgba(233,162,59,.85);color:#2b1a00}
-.panel .bad{background:rgba(205,38,52,.85)}
+.panel .bad{background:rgba(205,38,52,.85);color:#fff}
 .panel .off b{opacity:.6}
-.panel .go{display:flex;align-items:center;gap:8px;background:rgba(33,74,122,.8);font-size:15px;font-weight:500}
+.panel .go{display:flex;align-items:center;gap:8px;background:var(--btn,rgba(33,74,122,.8));color:var(--btnc,#fff);font-size:15px;font-weight:500}
 .panel .go.on{background:#ffc94d;color:#3b2a00}
 .panel .go i{flex:none;display:flex;justify-content:center;min-width:24px;font-style:normal;font-size:20px;line-height:1.2}
 .panel .go svg{width:24px;height:24px;fill:currentColor}
 .panel .go span{overflow:hidden;text-overflow:ellipsis}
 .blds{position:absolute;left:0;right:0;bottom:10px;display:flex;overflow:auto;pointer-events:none}
-.blds div{display:flex;gap:4px;margin:0 auto;padding:4px;border-radius:14px;background:rgba(25,28,34,.78);pointer-events:auto}
-.blds button{flex:none;min-height:44px;padding:0 16px;border-radius:10px;background:none;color:#fff;font-size:15px;font-weight:500;white-space:nowrap}
-.blds .on{background:#2563b8}
+.blds div{display:flex;gap:4px;margin:0 auto;padding:4px;border-radius:14px;background:var(--box,rgba(25,28,34,.78));pointer-events:auto}
+.blds button{flex:none;min-height:44px;padding:0 16px;border-radius:10px;background:none;color:var(--boxc,#fff);font-size:15px;font-weight:500;white-space:nowrap}
+.blds .on{background:var(--btn,#2563b8);color:var(--btnc,#fff)}
 .hasblds .fps{bottom:72px}
 .narrow.haspanel .view{bottom:72px}
 .narrow.haspanel .blds{bottom:82px}
@@ -145,8 +145,8 @@ export class Sp3dCard extends HTMLElement {
   private side: HTMLButtonElement;
   /** nel progetto c'è qualcosa da mostrare nel pannello */
   private hasPanel = false;
-  /** pannello nascosto con il pulsante, su questo dispositivo */
-  private closed = false;
+  /** pannello nascosto o aperto con il pulsante, su questo dispositivo (undefined = come scelto nel planner) */
+  private closed?: boolean;
   private blds: HTMLDivElement;
   private buildings: Building[] = [];
   /** edificio scelto con i pulsanti: undefined = il principale, 'all' = tutti */
@@ -188,14 +188,17 @@ export class Sp3dCard extends HTMLElement {
     this.blds = sh.querySelector('.blds')!;
     this.side = sh.querySelector('.side')!;
     this.side.addEventListener('click', () => {
-      this.closed = !this.closed;
+      this.closed = !this.isClosed();
+      const pannello = this.closed ? 'chiuso' : 'aperto';
       if (this.config.file)
         try {
-          localStorage.setItem('sp3d-card:pannello', this.closed ? 'chiuso' : 'aperto');
+          localStorage.setItem('sp3d-card:pannello:' + this.config.file, JSON.stringify({ pannello, base: this.conf.pannello ?? DEFAULTS.pannello }));
         } catch {
           /* memoria non disponibile: vale fino alla prossima apertura */
         }
       this.showPanel();
+      // nell'anteprima del planner diventa l'opzione scelta
+      this.dispatchEvent(new CustomEvent('sp3d-look', { detail: { ...this.look(), pannello } }));
     });
     // anche simboli e pannello contano come tocchi: finché si usa la card non torna da sola alla vista iniziale
     this.rootEl.addEventListener('pointerdown', () => this.view?.touch(), true);
@@ -238,6 +241,7 @@ export class Sp3dCard extends HTMLElement {
     const same = (...k: (keyof CardConfig)[]) => k.every((x) => old[x] === c[x]);
     // cambiando la configurazione vince quella; altrimenti si riprende la scelta fatta su questo dispositivo
     if (!same('stile', 'ombre', 'nomi', 'file') || !this.live) this.live = this.remembered();
+    if (!same('pannello', 'file')) this.closed = undefined;
     this.fps.hidden = !c.fps;
     if (this.isConnected) {
       this.fit();
@@ -273,6 +277,7 @@ export class Sp3dCard extends HTMLElement {
       mobili: 'Mobili',
       nomi: 'Nomi delle stanze',
       ritorno: 'Torna alla vista iniziale dopo (secondi, 0 = mai)',
+      pannello: 'Sensori e pulsanti all\'apertura',
       altezza: 'Altezza (es. 600px)',
       risoluzione: 'Risoluzione massima (1 veloce, 2 nitida)',
       fps: 'Mostra i fotogrammi al secondo',
@@ -284,6 +289,7 @@ export class Sp3dCard extends HTMLElement {
         { name: 'ombre', selector: { boolean: {} } },
         { name: 'muri', selector: select([['bassi', 'Bassi'], ['alti', 'Alti']]) },
         { name: 'aspetto', selector: select([['chiara', 'Sempre chiara'], ['giorno_notte', 'Giorno/notte']]) },
+        { name: 'pannello', selector: select([['aperto', 'Visibili'], ['chiuso', 'Nascosti']]) },
         { name: 'angolo', selector: { number: { min: -180, max: 180, step: 5 } } },
         { name: 'inclinazione', selector: { number: { min: 15, max: 90, step: 1 } } },
         { name: 'ritorno', selector: { number: { min: 0, max: 600, step: 10 } } },
@@ -306,12 +312,6 @@ export class Sp3dCard extends HTMLElement {
     this.narrow();
     this.building = undefined;
     houseShown();
-    if (this.config.file)
-      try {
-        this.closed = localStorage.getItem('sp3d-card:pannello') === 'chiuso';
-      } catch {
-        /* memoria non disponibile: aperto */
-      }
     if (this.project) this.build();
     else if (this.config.file) void this.load();
   }
@@ -442,6 +442,11 @@ export class Sp3dCard extends HTMLElement {
     const bg = c.sfondo ?? lookOf(look.stile).bg;
     if (bg) this.rootEl.style.setProperty('--sp3d-bg', bg);
     else this.rootEl.style.removeProperty('--sp3d-bg');
+    for (const [name, hex, alpha] of [['--btn', c.colore_pulsanti, 0.9], ['--box', c.colore_riquadri, 0.75]] as const) {
+      const t = isHex(hex) ? tint(hex, alpha) : undefined;
+      this.rootEl.style.setProperty(name, t?.bg ?? '');
+      this.rootEl.style.setProperty(name + 'c', t?.fg ?? '');
+    }
     // il pulsante delle ombre c'è solo negli stili che le hanno
     this.shadowBtn.hidden = !lookOf(look.stile).soft;
     this.shadowBtn.classList.toggle('on', look.ombre);
@@ -530,8 +535,22 @@ export class Sp3dCard extends HTMLElement {
     return { ...out, sensors: Object.fromEntries(Object.entries(out.sensors ?? {}).filter(([id]) => !panel.sensors.some((s) => s.id === id))) };
   }
 
+  /** la scelta fatta su questo dispositivo vale finché nel planner non si cambia quella opzione */
+  private isClosed(): boolean {
+    if (this.closed !== undefined) return this.closed;
+    const base = this.conf.pannello ?? DEFAULTS.pannello;
+    if (this.config.file)
+      try {
+        const s = JSON.parse(localStorage.getItem('sp3d-card:pannello:' + this.config.file) ?? 'null') as { pannello?: string; base?: string } | null;
+        if (s?.base === base) return s.pannello === 'chiuso';
+      } catch {
+        /* memoria non disponibile o rovinata */
+      }
+    return base === 'chiuso';
+  }
+
   private showPanel() {
-    const open = this.hasPanel && !this.closed;
+    const open = this.hasPanel && !this.isClosed();
     this.side.hidden = !this.hasPanel;
     this.side.classList.toggle('on', open);
     this.side.setAttribute('aria-pressed', String(open));
@@ -675,7 +694,7 @@ export class Sp3dCard extends HTMLElement {
     if (this.onLeave && (t.action === 'navigate' || t.action === 'url')) return this.onLeave(t);
     const h = this._hass;
     if (!h) return;
-    if (t.action === 'navigate') leaveHouse(this.getBoundingClientRect().left, () => runTap(t, id, h, this));
+    if (t.action === 'navigate') leaveHouse(this.getBoundingClientRect().left, () => runTap(t, id, h, this), this.conf.colore_pulsanti);
     else runTap(t, id, h, this);
   }
 

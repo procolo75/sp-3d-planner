@@ -1,6 +1,8 @@
 // Pulsante «Casa 3D» sopra le altre dashboard: riporta alla card senza passare dal menu di Home Assistant.
 // Home Assistant cambia pagina senza ricaricarla, quindi quello che la card aggiunge a document.body resta lì.
 
+import { COLORS, isHex, tint } from './config';
+
 const KEY = 'sp3d-card:casa';
 
 interface Home {
@@ -8,6 +10,8 @@ interface Home {
   path: string;
   /** dove comincia la card: a sinistra c'è il menu di Home Assistant */
   left: number;
+  /** colore dei pulsanti scelto per la card */
+  color?: string;
 }
 
 let button: HTMLButtonElement | undefined;
@@ -48,11 +52,12 @@ function show(h: Home) {
   } catch {
     /* memoria non disponibile: vale finché non si ricarica la pagina */
   }
+  const { bg, fg } = tint(isHex(h.color) ? h.color : COLORS.colore_pulsanti, 1);
   const b = (button = document.createElement('button'));
   b.type = 'button';
   b.textContent = '🏠 Casa 3D';
   b.setAttribute('aria-label', 'Torna alla casa 3D');
-  b.style.cssText = `position:fixed;left:${h.left + 16}px;bottom:16px;z-index:5;min-height:48px;padding:0 18px;border:0;border-radius:24px;background:#2563b8;color:#fff;font:500 16px Roboto,system-ui,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.4);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent`;
+  b.style.cssText = `position:fixed;left:${h.left + 16}px;bottom:16px;z-index:5;min-height:48px;padding:0 18px;border:0;border-radius:24px;background:${bg};color:${fg};font:500 16px Roboto,system-ui,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.4);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent`;
   b.addEventListener('click', () => navigate(h.path));
   document.body.append(b);
   window.addEventListener('location-changed', check);
@@ -60,10 +65,10 @@ function show(h: Home) {
 }
 
 /** apre una pagina dalla card e lascia il pulsante per tornare. `go` cambia pagina */
-export function leaveHouse(left: number, go: () => void) {
+export function leaveHouse(left: number, go: () => void, color?: string) {
   const path = location.pathname + location.search;
   go();
-  show({ path, left: Math.max(0, Math.round(left)) });
+  show({ path, left: Math.max(0, Math.round(left)), color });
 }
 
 /** la card è di nuovo in pagina: Home Assistant può averla aperta con un indirizzo un po' diverso (/casa invece di /casa/0) */

@@ -2,7 +2,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../model/types';
 import { cardBundle, cardVersion, cardYaml, cleanOptions, compareVersions, houseJson, isCardScript, RESOURCE, zipCard } from './bundle';
-import { CARD_VERSION, DEFAULTS, fileOptions } from './config';
+import { CARD_VERSION, DEFAULTS, fileOptions, tint } from './config';
 import { LOOKS } from './looks';
 import { sampleProject } from './sample';
 
@@ -18,6 +18,7 @@ describe('YAML della card 3D', () => {
     const y = cardYaml('casa', o).split('\n');
     for (const k of Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]) expect(y).toContain(`# ${k}: ${o[k]}`);
     expect(y).toContain("# sfondo: '#ffffff'");
+    expect(y).toContain("# colore_pulsanti: '#2563b8'");
   });
   it('uno stile sconosciuto torna normale', () => {
     for (const stile of ['boh', 'toString', 3]) expect(cleanOptions({ stile })).toEqual(cleanOptions({}));
@@ -50,7 +51,10 @@ describe('ZIP della card 3D', () => {
     for (const s of ['www/sp-3d-card/mare.sp3d.json', RESOURCE, '   type: custom:sp-3d-card\n   file: /local/sp-3d-card/mare.sp3d.json\n', 'Non riavviare', 'Aspetta il mio ok']) expect(txt).toContain(s);
   });
   it('le opzioni viaggiano nel file della casa e la card le rilegge uguali', () => {
-    const o = cleanOptions({ stile: 'tramonto', ombre: false, muri: 'alti', angolo: 90, inclinazione: 70, sfondo: '#102030' });
+    const o = cleanOptions({ stile: 'tramonto', ombre: false, muri: 'alti', angolo: 90, inclinazione: 70, sfondo: '#102030', pannello: 'chiuso', colore_pulsanti: '#ff8800', colore_riquadri: '#ffffff' });
+    expect(o).toMatchObject({ pannello: 'chiuso', colore_pulsanti: '#ff8800', colore_riquadri: '#ffffff' });
+    expect(cleanOptions({ pannello: 'boh', colore_pulsanti: 'red' })).toEqual(cleanOptions({}));
+    expect([tint('#ffffff', 1).fg, tint('#191c22', 0.5)]).toEqual(['#1d2229', { bg: 'rgba(25,28,34,0.5)', fg: '#ffffff' }]);
     expect(fileOptions(JSON.parse(houseJson(withPlan(), o)))).toEqual(o);
     // un file vecchio o rovinato non porta opzioni; le chiavi estranee si scartano
     for (const bad of [null, {}, { card: 'x' }, { card: null }]) expect(fileOptions(bad)).toEqual({});
