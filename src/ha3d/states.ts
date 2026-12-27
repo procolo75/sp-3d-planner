@@ -1,5 +1,6 @@
 // Traduce gli stati di Home Assistant in quello che mostra la card. Funzioni pure, provate nei test.
 import type { SensorKind, TapAction } from '../model/types';
+import { navigate } from './back';
 import type { LampState } from './view';
 
 export interface HassEntity {
@@ -62,8 +63,7 @@ export function runTap(t: TapAction, own: string, hass: Hass, el: HTMLElement) {
       return;
     }
     case 'navigate':
-      history.pushState(null, '', t.path!);
-      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false }, bubbles: true, composed: true }));
+      navigate(t.path!);
       return;
     case 'url':
       window.open(t.url!, '_blank', 'noopener');

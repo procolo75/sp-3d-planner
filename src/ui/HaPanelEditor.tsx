@@ -59,7 +59,7 @@ export function HaPanelEditor() {
   return (
     <>
       <h3 className="ha-step">Pannello fisso</h3>
-      <p className="muted small">Colonna a destra che non gira con la casa: sensori scelti e pulsanti. Su uno schermo stretto va in basso.</p>
+      <p className="muted small">Colonna a destra, sopra la casa, che non gira con lei: sensori scelti e pulsanti. Sulla card un pulsante la nasconde. Su uno schermo stretto va in basso.</p>
       {!sensors.length && <p className="muted small">Nessun sensore nel progetto: aggiungili con 🌡 Sensore nella barra «Disegna».</p>}
       {ids.map((id, i) => (
         <div key={id} className="ha-line">

@@ -286,7 +286,10 @@ export class HouseView {
     this.camera.updateProjectionMatrix();
     this.gl.setSize(w, h, false);
     if (!this.userMoved) this.goTo(this.focus, true);
-    this.invalidate();
+    if (!this.ratio) return this.invalidate();
+    // cambiare misura cancella il disegno: si ridisegna subito, altrimenti la casa sparisce per un attimo
+    cancelAnimationFrame(this.raf);
+    this.frame(performance.now());
   }
 
   // --- camera ---
@@ -300,7 +303,10 @@ export class HouseView {
     const H = this.low ? LOW_WALL : this.house.bounds.max.y / S;
     const pts: THREE.Vector3[] = [];
     const src = room ? room.poly : Object.values(this.house.project.nodes);
-    for (const q of src) for (const y of [0, H]) pts.push(new THREE.Vector3(q.x * S, y * S, q.y * S));
+    // i nodi stanno a metà del muro: per la casa intera conta anche lo spessore, altrimenti gli spigoli escono dal bordo
+    const t = room ? 0 : Math.max(0, ...Object.values(this.house.project.walls).map((w) => w.thickness)) / 2;
+    const around = t ? [[-t, -t], [t, -t], [-t, t], [t, t]] : [[0, 0]];
+    for (const q of src) for (const y of [0, H]) for (const [dx, dy] of around) pts.push(new THREE.Vector3((q.x + dx) * S, y * S, (q.y + dy) * S));
     // i sensori messi fuori dai muri (es. temperatura esterna) devono starci, con un po' di posto per la scritta
     if (!room)
       for (const s of Object.values(this.house.project.sensors ?? {}))
@@ -318,7 +324,7 @@ export class HouseView {
     cam.far = 2000;
     cam.updateProjectionMatrix();
     const v = new THREE.Vector3();
-    const m = room ? 0.86 : 0.93;
+    const m = room ? 0.86 : 0.97;
     const fits = (d: number) => {
       cam.position.copy(target).addScaledVector(dir, d);
       cam.lookAt(target);
